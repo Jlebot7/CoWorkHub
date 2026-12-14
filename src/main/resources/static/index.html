@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CoWorkHub — Gestión de Coworking</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">
+        <span class="brand-logo">CH</span>
+        <div>
+            <h1>CoWorkHub</h1>
+            <small>Gestión de red de coworking</small>
+        </div>
+    </div>
+    <div class="topbar-meta">
+        <span id="clock-badge" class="pill pill-muted">Reloj: cargando...</span>
+        <a href="/doc/swagger-ui.html" target="_blank" class="btn btn-ghost btn-sm">Swagger UI</a>
+        <div id="user-badge" class="user-badge hidden">
+            <span id="user-info"></span>
+            <button id="logout-btn" class="btn btn-outline btn-sm" type="button">Cerrar sesión</button>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- LOGIN VIEW -->
+    <section id="login-view" class="card login-card">
+        <h2>Iniciar sesión</h2>
+        <p class="muted">Acceda con su cuenta de administrador, recepción o miembro.</p>
+        <form id="login-form" class="form-grid">
+            <label>
+                Usuario
+                <input type="text" id="login-username" required placeholder="Ej: admin, recepcion, ana">
+            </label>
+            <label>
+                Contraseña
+                <input type="password" id="login-password" required placeholder="Contraseña">
+            </label>
+            <button type="submit" class="btn btn-primary">Ingresar</button>
+        </form>
+        <div class="quick-users">
+            <span class="muted">Usuarios de prueba (import.sql):</span>
+            <div class="chip-row">
+                <button type="button" class="chip" data-user="admin" data-pass="admin123">admin (ADMIN)</button>
+                <button type="button" class="chip" data-user="recepcion" data-pass="recep123">recepcion (RECEPTIONIST)</button>
+                <button type="button" class="chip" data-user="ana" data-pass="ana123">ana (MEMBER)</button>
+                <button type="button" class="chip" data-user="carlos" data-pass="carlos123">carlos (MEMBER)</button>
+                <button type="button" class="chip" data-user="lucia" data-pass="lucia123">lucia (SUSPENDED)</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- APP SHELL -->
+    <section id="app-view" class="hidden">
+        <nav class="tabs" id="main-tabs">
+            <button class="tab active" data-tab="disponibilidad" type="button">Disponibilidad</button>
+            <button class="tab" data-tab="reservas" type="button">Reservas</button>
+            <button class="tab" data-tab="miembros" type="button" id="tab-miembros-btn">Miembros y Consumo</button>
+            <button class="tab" data-tab="catalogos" type="button">Catálogos</button>
+        </nav>
+
+        <!-- TAB: DISPONIBILIDAD -->
+        <div id="panel-disponibilidad" class="tab-panel">
+            <div class="card">
+                <h2>Consultar salas libres</h2>
+                <form id="avail-form" class="form-inline">
+                    <label>Sede
+                        <select id="avail-sede" required></select>
+                    </label>
+                    <label>Fecha
+                        <input type="date" id="avail-fecha" required>
+                    </label>
+                    <label>Hora inicio
+                        <input type="time" id="avail-inicio" value="10:00" step="1800" required>
+                    </label>
+                    <label>Hora fin
+                        <input type="time" id="avail-fin" value="12:00" step="1800" required>
+                    </label>
+                    <label>Capacidad mínima
+                        <input type="number" id="avail-cap" min="1" placeholder="Opcional">
+                    </label>
+                    <div class="equip-filter">
+                        <span>Equipamiento requerido</span>
+                        <div id="avail-equip-list" class="checkbox-row"></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Buscar salas</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3>Resultados disponibles</h3>
+                <div id="avail-results" class="cards-grid"></div>
+            </div>
+        </div>
+
+        <!-- TAB: RESERVAS -->
+        <div id="panel-reservas" class="tab-panel hidden">
+            <div class="two-col">
+                <div class="card">
+                    <h2>Nueva reserva</h2>
+                    <form id="booking-form" class="form-grid">
+                        <label id="booking-member-wrap">Miembro
+                            <select id="booking-member"></select>
+                        </label>
+                        <label>Sala
+                            <select id="booking-room" required></select>
+                        </label>
+                        <div class="row-2">
+                            <label>Fecha
+                                <input type="date" id="booking-date" required>
+                            </label>
+                            <label>Asistentes
+                                <input type="number" id="booking-attendees" min="1" value="1" required>
+                            </label>
+                        </div>
+                        <div class="row-2">
+                            <label>Hora inicio (:00 / :30)
+                                <input type="time" id="booking-start" value="10:00" step="1800" required>
+                            </label>
+                            <label>Hora fin (:00 / :30)
+                                <input type="time" id="booking-end" value="12:00" step="1800" required>
+                            </label>
+                        </div>
+                        <div>
+                            <div class="row-between">
+                                <span>Servicios adicionales (opcional)</span>
+                                <button type="button" class="btn btn-ghost btn-sm" id="add-booking-svc-row">+ Servicio</button>
+                            </div>
+                            <div id="booking-services-rows" class="stack-sm"></div>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Crear reserva</button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <div class="row-between">
+                        <h2>Listado de reservas</h2>
+                        <button type="button" class="btn btn-outline btn-sm" id="refresh-bookings-btn">Actualizar</button>
+                    </div>
+                    <form id="booking-filter-form" class="form-inline compact staff-only">
+                        <label>Miembro
+                            <select id="filter-booking-member">
+                                <option value="">Todos</option>
+                            </select>
+                        </label>
+                        <label>Sala
+                            <select id="filter-booking-room">
+                                <option value="">Todas</option>
+                            </select>
+                        </label>
+                        <label>Fecha (con sala)
+                            <input type="date" id="filter-booking-date">
+                        </label>
+                        <label>Estado
+                            <select id="filter-booking-status">
+                                <option value="">Todos</option>
+                                <option value="PENDING">PENDING</option>
+                                <option value="CONFIRMED">CONFIRMED</option>
+                                <option value="COMPLETED">COMPLETED</option>
+                                <option value="CANCELLED">CANCELLED</option>
+                            </select>
+                        </label>
+                        <button type="submit" class="btn btn-outline btn-sm">Filtrar</button>
+                    </form>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Sala</th>
+                                <th>Miembro</th>
+                                <th>Horario</th>
+                                <th>Estado</th>
+                                <th>Total</th>
+                                <th>Acciones</th>
+                            </tr>
+                            </thead>
+                            <tbody id="bookings-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="booking-detail-card" class="card hidden">
+                <div class="row-between">
+                    <h3>Detalle de reserva #<span id="detail-booking-id"></span></h3>
+                    <button type="button" class="btn btn-ghost btn-sm" id="close-booking-detail">Cerrar</button>
+                </div>
+                <div id="detail-booking-body"></div>
+            </div>
+        </div>
+
+        <!-- TAB: MIEMBROS Y CONSUMO -->
+        <div id="panel-miembros" class="tab-panel hidden">
+            <div class="card" id="my-usage-card">
+                <div class="row-between">
+                    <h2>Mi consumo mensual</h2>
+                    <div class="row-inline">
+                        <input type="month" id="my-usage-month">
+                        <button type="button" class="btn btn-outline btn-sm" id="load-my-usage-btn">Consultar</button>
+                    </div>
+                </div>
+                <div id="my-usage-body"></div>
+            </div>
+
+            <div class="staff-only" id="staff-members-section">
+                <div class="two-col">
+                    <div class="card">
+                        <h2 id="member-form-title">Registrar miembro</h2>
+                        <form id="member-form" class="form-grid">
+                            <input type="hidden" id="member-edit-id">
+                            <label>Documento
+                                <input type="text" id="member-doc" required>
+                            </label>
+                            <label>Nombre completo
+                                <input type="text" id="member-name" required>
+                            </label>
+                            <label>Email
+                                <input type="email" id="member-email" required>
+                            </label>
+                            <label>Plan de membresía
+                                <select id="member-plan" required></select>
+                            </label>
+                            <div id="member-account-fields" class="form-grid">
+                                <label>Usuario
+                                    <input type="text" id="member-username">
+                                </label>
+                                <label>Contraseña (mín. 6 caracteres)
+                                    <input type="password" id="member-password" minlength="6">
+                                </label>
+                            </div>
+                            <div class="row-inline">
+                                <button type="submit" class="btn btn-primary">Guardar</button>
+                                <button type="button" class="btn btn-ghost hidden" id="member-cancel-edit">Cancelar</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="row-between">
+                            <h2>Directorio de miembros</h2>
+                            <div class="row-inline">
+                                <input type="month" id="staff-usage-month" title="Mes para consultar consumo">
+                            </div>
+                        </div>
+                        <form id="member-filter-form" class="form-inline compact">
+                            <label>Nombre
+                                <input type="text" id="filter-member-name" placeholder="Buscar...">
+                            </label>
+                            <label>Estado
+                                <select id="filter-member-status">
+                                    <option value="">Todos</option>
+                                    <option value="ACTIVE">ACTIVE</option>
+                                    <option value="SUSPENDED">SUSPENDED</option>
+                                </select>
+                            </label>
+                            <button type="submit" class="btn btn-outline btn-sm">Buscar</button>
+                        </form>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Nombre</th>
+                                    <th>Documento</th>
+                                    <th>Plan</th>
+                                    <th>Usuario</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                                </thead>
+                                <tbody id="members-tbody"></tbody>
+                            </table>
+                        </div>
+                        <div id="staff-usage-result" class="mt-md"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: CATALOGOS -->
+        <div id="panel-catalogos" class="tab-panel hidden">
+            <div class="subtabs">
+                <button class="subtab active" data-catalog="sedes" type="button">Sedes</button>
+                <button class="subtab" data-catalog="salas" type="button">Salas</button>
+                <button class="subtab" data-catalog="equipamientos" type="button">Equipamientos</button>
+                <button class="subtab" data-catalog="servicios" type="button">Servicios Adicionales</button>
+                <button class="subtab" data-catalog="planes" type="button">Planes de Membresía</button>
+            </div>
+
+            <!-- Sedes -->
+            <div id="cat-sedes" class="catalog-panel two-col">
+                <div class="card admin-only">
+                    <h3 id="sede-form-title">Nueva sede</h3>
+                    <form id="sede-form" class="form-grid">
+                        <input type="hidden" id="sede-edit-id">
+                        <label>Nombre <input type="text" id="sede-nombre" required></label>
+                        <label>Ciudad <input type="text" id="sede-ciudad" required></label>
+                        <label>Dirección <input type="text" id="sede-direccion" required></label>
+                        <div class="row-2">
+                            <label>Apertura <input type="time" id="sede-apertura" value="07:00" required></label>
+                            <label>Cierre <input type="time" id="sede-cierre" value="21:00" required></label>
+                        </div>
+                        <div class="row-inline">
+                            <button type="submit" class="btn btn-primary">Guardar</button>
+                            <button type="button" class="btn btn-ghost hidden" id="sede-cancel-edit">Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card">
+                    <h3>Sedes registradas</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>ID</th><th>Nombre</th><th>Ciudad</th><th>Dirección</th><th>Horario</th><th class="admin-only">Acciones</th></tr></thead>
+                            <tbody id="sedes-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Salas -->
+            <div id="cat-salas" class="catalog-panel two-col hidden">
+                <div class="card admin-only">
+                    <h3 id="sala-form-title">Nueva sala</h3>
+                    <form id="sala-form" class="form-grid">
+                        <input type="hidden" id="sala-edit-id">
+                        <label>Nombre <input type="text" id="sala-nombre" required></label>
+                        <div class="row-2">
+                            <label>Tipo
+                                <select id="sala-tipo" required>
+                                    <option value="MEETING_ROOM">MEETING_ROOM</option>
+                                    <option value="PRIVATE_OFFICE">PRIVATE_OFFICE</option>
+                                    <option value="DESK">DESK</option>
+                                </select>
+                            </label>
+                            <label>Capacidad <input type="number" id="sala-capacidad" min="1" required></label>
+                        </div>
+                        <div class="row-2">
+                            <label>Tarifa/hora <input type="number" id="sala-tarifa" min="0" step="0.01" required></label>
+                            <label>Sede <select id="sala-sede" required></select></label>
+                        </div>
+                        <label class="checkbox-inline"><input type="checkbox" id="sala-activa" checked> Sala activa</label>
+                        <div>
+                            <span>Equipamientos</span>
+                            <div id="sala-equip-checkboxes" class="checkbox-row"></div>
+                        </div>
+                        <div class="row-inline">
+                            <button type="submit" class="btn btn-primary">Guardar</button>
+                            <button type="button" class="btn btn-ghost hidden" id="sala-cancel-edit">Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card">
+                    <h3>Salas registradas</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>ID</th><th>Nombre</th><th>Sede</th><th>Tipo</th><th>Cap.</th><th>Tarifa</th><th>Estado</th><th>Equipamiento</th><th class="admin-only">Acciones</th></tr></thead>
+                            <tbody id="salas-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Equipamientos -->
+            <div id="cat-equipamientos" class="catalog-panel two-col hidden">
+                <div class="card admin-only">
+                    <h3 id="equip-form-title">Nuevo equipamiento</h3>
+                    <form id="equip-form" class="form-grid">
+                        <input type="hidden" id="equip-edit-id">
+                        <label>Nombre <input type="text" id="equip-nombre" required></label>
+                        <div class="row-inline">
+                            <button type="submit" class="btn btn-primary">Guardar</button>
+                            <button type="button" class="btn btn-ghost hidden" id="equip-cancel-edit">Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card">
+                    <h3>Equipamientos</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>ID</th><th>Nombre</th><th class="admin-only">Acciones</th></tr></thead>
+                            <tbody id="equip-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Servicios Adicionales -->
+            <div id="cat-servicios" class="catalog-panel two-col hidden">
+                <div class="card admin-only">
+                    <h3 id="svc-form-title">Nuevo servicio adicional</h3>
+                    <form id="svc-form" class="form-grid">
+                        <input type="hidden" id="svc-edit-id">
+                        <label>Nombre <input type="text" id="svc-nombre" required></label>
+                        <label>Precio unitario <input type="number" id="svc-precio" min="0" step="0.01" required></label>
+                        <div class="row-inline">
+                            <button type="submit" class="btn btn-primary">Guardar</button>
+                            <button type="button" class="btn btn-ghost hidden" id="svc-cancel-edit">Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card">
+                    <h3>Servicios adicionales</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>ID</th><th>Nombre</th><th>Precio unitario</th><th class="admin-only">Acciones</th></tr></thead>
+                            <tbody id="svc-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Planes -->
+            <div id="cat-planes" class="catalog-panel two-col hidden">
+                <div class="card admin-only">
+                    <h3 id="plan-form-title">Nuevo plan</h3>
+                    <form id="plan-form" class="form-grid">
+                        <input type="hidden" id="plan-edit-id">
+                        <label>Nombre <input type="text" id="plan-nombre" required></label>
+                        <label>Horas incluidas / mes <input type="number" id="plan-horas" min="0" required></label>
+                        <label>Descuento excedente (0.00 - 1.00) <input type="number" id="plan-descuento" min="0" max="1" step="0.01" required></label>
+                        <label>Máximo reservas activas <input type="number" id="plan-max" min="1" required></label>
+                        <div class="row-inline">
+                            <button type="submit" class="btn btn-primary">Guardar</button>
+                            <button type="button" class="btn btn-ghost hidden" id="plan-cancel-edit">Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card">
+                    <h3>Planes de membresía</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>ID</th><th>Nombre</th><th>Horas/mes</th><th>Dto. excedente</th><th>Máx. activas</th><th class="admin-only">Acciones</th></tr></thead>
+                            <tbody id="plan-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script src="/js/app.js"></script>
+</body>
+</html>
