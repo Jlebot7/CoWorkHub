@@ -1,0 +1,411 @@
+{
+  "info": {
+    "name": "CoWorkHub API - Escenarios de Aceptación",
+    "description": "Colección Postman con los 14 escenarios de aceptación para CoWorkHub (Spring Boot + JWT + MySQL).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "adminToken", "value": "" },
+    { "key": "recepToken", "value": "" },
+    { "key": "anaToken", "value": "" },
+    { "key": "carlosToken", "value": "" },
+    { "key": "newReservaId", "value": "" },
+    { "key": "newSedeId", "value": "" },
+    { "key": "newMemberId", "value": "" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const now = new Date();",
+          "const pad = n => String(n).padStart(2, '0');",
+          "const fmt = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;",
+          "pm.collectionVariables.set('hoy', fmt(now));",
+          "const tom = new Date(now); tom.setDate(tom.getDate() + 1);",
+          "pm.collectionVariables.set('manana', fmt(tom));",
+          "const day2 = new Date(now); day2.setDate(day2.getDate() + 2);",
+          "pm.collectionVariables.set('pasadoManana', fmt(day2));",
+          "pm.collectionVariables.set('mesActual', fmt(now).slice(0, 7));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Autenticación y Plataforma",
+      "item": [
+        {
+          "name": "Login ADMIN",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('adminToken', pm.response.json().token);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"usuario\":\"admin\",\"contrasena\":\"admin123\"}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login RECEPTIONIST",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('recepToken', pm.response.json().token);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"usuario\":\"recepcion\",\"contrasena\":\"recep123\"}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login MEMBER (ana)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('anaToken', pm.response.json().token);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"usuario\":\"ana\",\"contrasena\":\"ana123\"}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login MEMBER (carlos)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('carlosToken', pm.response.json().token);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"usuario\":\"carlos\",\"contrasena\":\"carlos123\"}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Perfil autenticado",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }],
+            "url": "{{baseUrl}}/auth/perfil"
+          }
+        },
+        {
+          "name": "Actuator Health e Info",
+          "request": { "method": "GET", "url": "{{baseUrl}}/actuator/info" }
+        }
+      ]
+    },
+    {
+      "name": "02 - Catálogos (RF-01)",
+      "item": [
+        {
+          "name": "Listar Sedes",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }], "url": "{{baseUrl}}/api/sedes" }
+        },
+        {
+          "name": "Crear Sede (ADMIN)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('newSedeId', pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nombre\":\"Sede Occidente\",\"ciudad\":\"Bogotá\",\"direccion\":\"Av El Dorado # 68-10\",\"horaApertura\":\"07:00\",\"horaCierre\":\"20:00\"}" },
+            "url": "{{baseUrl}}/api/sedes"
+          }
+        },
+        {
+          "name": "Actualizar Sede (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nombre\":\"Sede Occidente Plus\",\"ciudad\":\"Bogotá\",\"direccion\":\"Av El Dorado # 68-12\",\"horaApertura\":\"07:00\",\"horaCierre\":\"21:00\"}" },
+            "url": "{{baseUrl}}/api/sedes/{{newSedeId}}"
+          }
+        },
+        {
+          "name": "Eliminar Sede creada (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/sedes/{{newSedeId}}"
+          }
+        },
+        {
+          "name": "Listar Salas, Equipamientos, Servicios y Planes",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }], "url": "{{baseUrl}}/api/salas" }
+        }
+      ]
+    },
+    {
+      "name": "03 - Gestión de Miembros",
+      "item": [
+        {
+          "name": "Registrar Miembro + Cuenta (RECEPTIONIST)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('newMemberId', pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"documento\":\"1099887766\",\"nombre\":\"Sofía Vargas\",\"email\":\"sofia.vargas@coworkhub.com\",\"planId\":2,\"usuario\":\"sofia\",\"contrasena\":\"sofia123\"}" },
+            "url": "{{baseUrl}}/api/miembros"
+          }
+        },
+        {
+          "name": "Suspender Miembro",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }],
+            "url": "{{baseUrl}}/api/miembros/{{newMemberId}}/suspender"
+          }
+        },
+        {
+          "name": "Activar Miembro",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }],
+            "url": "{{baseUrl}}/api/miembros/{{newMemberId}}/activar"
+          }
+        },
+        {
+          "name": "Consultar Consumo Mensual",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }],
+            "url": "{{baseUrl}}/api/miembros/1/consumo?mes={{mesActual}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Disponibilidad",
+      "item": [
+        {
+          "name": "Buscar salas libres por sede, fecha, horario y equipamiento",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }],
+            "url": "{{baseUrl}}/api/disponibilidad?sedeId=1&fecha={{manana}}&horaInicio=10:00&horaFin=12:00&capacidadMinima=4&equipamientoIds=1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Creación de Reserva Válida",
+      "item": [
+        {
+          "name": "Crear reserva para Ana (MEMBER)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('newReservaId', pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"salaId\":1,\"inicio\":\"{{manana}}T10:00:00\",\"fin\":\"{{manana}}T12:00:00\",\"asistentes\":4,\"servicios\":[{\"servicioId\":1,\"cantidad\":2}]}" },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - RN-01 Reserva Solapada (409)",
+      "item": [
+        {
+          "name": "Intentar reservar sala 1 en horario solapado -> RN-01",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 Conflict RN-01', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().codigo).to.eql('RN-01'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"miembroId\":4,\"salaId\":1,\"inicio\":\"{{manana}}T11:00:00\",\"fin\":\"{{manana}}T13:00:00\",\"asistentes\":2}" },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - RN-02 y RN-03 Duración y Horario (422)",
+      "item": [
+        {
+          "name": "Duración inválida (minuto 15) -> RN-02",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-02', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-02'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"salaId\":1,\"inicio\":\"{{pasadoManana}}T10:15:00\",\"fin\":\"{{pasadoManana}}T11:15:00\",\"asistentes\":2}" },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        },
+        {
+          "name": "Fuera de horario de sede -> RN-03",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-03', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-03'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"salaId\":1,\"inicio\":\"{{pasadoManana}}T06:00:00\",\"fin\":\"{{pasadoManana}}T08:00:00\",\"asistentes\":2}" },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - RN-04 Sala Inactiva o Capacidad (422)",
+      "item": [
+        {
+          "name": "Sala inactiva (id 4) -> RN-04",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-04', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-04'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"salaId\":4,\"inicio\":\"{{pasadoManana}}T10:00:00\",\"fin\":\"{{pasadoManana}}T12:00:00\",\"asistentes\":2}" },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        },
+        {
+          "name": "Asistentes superan capacidad -> RN-04",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-04', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-04'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"salaId\":3,\"inicio\":\"{{pasadoManana}}T10:00:00\",\"fin\":\"{{pasadoManana}}T12:00:00\",\"asistentes\":5}" },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - RN-05 y RN-06 Miembro Suspendido y Tope Activas (422)",
+      "item": [
+        {
+          "name": "Reservar para Lucía (SUSPENDED, id 3) -> RN-05",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-05', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-05'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"miembroId\":3,\"salaId\":1,\"inicio\":\"{{pasadoManana}}T10:00:00\",\"fin\":\"{{pasadoManana}}T11:00:00\",\"asistentes\":2}" },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - RN-07 Costo Excedente con Descuento",
+      "item": [
+        {
+          "name": "Reserva de Carlos (5h usadas, excedente cobrado al 100%)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{carlosToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"salaId\":1,\"inicio\":\"{{pasadoManana}}T10:00:00\",\"fin\":\"{{pasadoManana}}T12:00:00\",\"asistentes\":2}" },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - RN-08 Regla de Cancelación",
+      "item": [
+        {
+          "name": "Cancelar reserva con < 2h de anticipación (id 5) -> RN-08",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-08', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-08'); });"] } }],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }],
+            "url": "{{baseUrl}}/api/reservas/5/cancelar"
+          }
+        },
+        {
+          "name": "Cancelar reserva entre 2h y 24h (id 4) -> cargo 50%",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{carlosToken}}" }],
+            "url": "{{baseUrl}}/api/reservas/4/cancelar"
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - RN-09 y RN-10 Estados y Servicios",
+      "item": [
+        {
+          "name": "Agregar servicio a reserva PENDING",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"servicioId\":3,\"cantidad\":1}" },
+            "url": "{{baseUrl}}/api/reservas/{{newReservaId}}/servicios"
+          }
+        },
+        {
+          "name": "Confirmar reserva (RECEPTIONIST)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }],
+            "url": "{{baseUrl}}/api/reservas/{{newReservaId}}/confirmar"
+          }
+        },
+        {
+          "name": "Intentar agregar servicio tras confirmar -> RN-10",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-10', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-10'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"servicioId\":2,\"cantidad\":1}" },
+            "url": "{{baseUrl}}/api/reservas/{{newReservaId}}/servicios"
+          }
+        },
+        {
+          "name": "Completar reserva confirmada (RECEPTIONIST)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }],
+            "url": "{{baseUrl}}/api/reservas/{{newReservaId}}/completar"
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 - RN-11 y RN-12 Unicidad y Borrado (409)",
+      "item": [
+        {
+          "name": "Crear sede duplicada -> RN-11",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 RN-11', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().codigo).to.eql('RN-11'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nombre\":\"Sede Norte\",\"ciudad\":\"Bogotá\",\"direccion\":\"Otra\",\"horaApertura\":\"08:00\",\"horaCierre\":\"18:00\"}" },
+            "url": "{{baseUrl}}/api/sedes"
+          }
+        },
+        {
+          "name": "Eliminar sede con salas -> RN-12",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 RN-12', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().codigo).to.eql('RN-12'); });"] } }],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/sedes/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - RN-13 Seguridad y Propiedad (401 / 403)",
+      "item": [
+        {
+          "name": "Sin token -> 401",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/sedes" }
+        },
+        {
+          "name": "MEMBER intenta ver consumo de otro miembro -> 403 RN-13",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403 RN-13', () => { pm.response.to.have.status(403); pm.expect(pm.response.json().codigo).to.eql('RN-13'); });"] } }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }],
+            "url": "{{baseUrl}}/api/miembros/2/consumo"
+          }
+        },
+        {
+          "name": "RECEPTIONIST intenta crear sede -> 403 RN-13",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403 RN-13', () => { pm.response.to.have.status(403); pm.expect(pm.response.json().codigo).to.eql('RN-13'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nombre\":\"Sede X\",\"ciudad\":\"Bogotá\",\"direccion\":\"X\",\"horaApertura\":\"08:00\",\"horaCierre\":\"18:00\"}" },
+            "url": "{{baseUrl}}/api/sedes"
+          }
+        }
+      ]
+    }
+  ]
+}
