@@ -33,12 +33,14 @@ public class EquipamientoController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','RECEPTIONIST','MEMBER')")
     @Operation(summary = "Listar todos los equipamientos")
     public ResponseEntity<List<EquipamientoResponse>> listar() {
         return ResponseEntity.ok(equipamientoService.listar());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','RECEPTIONIST','MEMBER')")
     @Operation(summary = "Obtener un equipamiento por id")
     public ResponseEntity<EquipamientoResponse> obtener(@PathVariable Long id) {
         return ResponseEntity.ok(equipamientoService.obtener(id));
