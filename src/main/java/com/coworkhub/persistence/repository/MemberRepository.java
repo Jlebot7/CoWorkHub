@@ -4,6 +4,8 @@ import com.coworkhub.persistence.entity.Member;
 import com.coworkhub.persistence.entity.MemberStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -24,10 +26,19 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     Optional<Member> findWithPlanById(Long id);
 
     @EntityGraph(attributePaths = {"plan", "userAccount"})
-    List<Member> findByFullNameContainingIgnoreCaseAndStatus(String nombre, MemberStatus status);
+    @Query("""
+            SELECT m FROM Member m
+            WHERE LOWER(m.fullName) LIKE LOWER(CONCAT('%', :pattern, '%')) ESCAPE '!'
+              AND m.status = :status
+            """)
+    List<Member> searchByFullNameAndStatus(@Param("pattern") String pattern, @Param("status") MemberStatus status);
 
     @EntityGraph(attributePaths = {"plan", "userAccount"})
-    List<Member> findByFullNameContainingIgnoreCase(String nombre);
+    @Query("""
+            SELECT m FROM Member m
+            WHERE LOWER(m.fullName) LIKE LOWER(CONCAT('%', :pattern, '%')) ESCAPE '!'
+            """)
+    List<Member> searchByFullName(@Param("pattern") String pattern);
 
     @EntityGraph(attributePaths = {"plan", "userAccount"})
     List<Member> findByStatus(MemberStatus status);
