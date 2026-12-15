@@ -33,12 +33,14 @@ public class SedeController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','RECEPTIONIST','MEMBER')")
     @Operation(summary = "Listar todas las sedes")
     public ResponseEntity<List<SedeResponse>> listar() {
         return ResponseEntity.ok(sedeService.listar());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','RECEPTIONIST','MEMBER')")
     @Operation(summary = "Obtener una sede por id")
     public ResponseEntity<SedeResponse> obtener(@PathVariable Long id) {
         return ResponseEntity.ok(sedeService.obtener(id));
