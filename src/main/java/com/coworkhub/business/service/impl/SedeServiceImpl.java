@@ -68,9 +68,10 @@ public class SedeServiceImpl implements SedeService {
     }
 
     private void assertUniqueName(String nombre, Long id) {
+        String normalized = nombre.trim();
         boolean exists = id == null
-                ? locations.existsByNameIgnoreCase(nombre)
-                : locations.existsByNameIgnoreCaseAndIdNot(nombre, id);
+                ? locations.existsByNameIgnoreCase(normalized)
+                : locations.existsByNameIgnoreCaseAndIdNot(normalized, id);
         if (exists) {
             throw new BusinessRuleException("RN-11", "Ya existe una sede con ese nombre");
         }
