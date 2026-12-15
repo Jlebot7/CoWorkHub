@@ -19,17 +19,26 @@ import com.coworkhub.persistence.repository.UserAccountRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -48,11 +57,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 @TestPropertySource(properties = {"app.reloj.modo=demo", "app.reloj.hora-demo=08:00"})
 class SecurityRbacIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private JwtEncoder jwtEncoder;
+    @Autowired private LoginAttemptService loginAttemptService;
     @Autowired private BookingRepository bookingRepository;
     @Autowired private MemberRepository memberRepository;
     @Autowired private UserAccountRepository userAccountRepository;
@@ -70,6 +82,7 @@ class SecurityRbacIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        loginAttemptService.clearAll();
         bookingRepository.deleteAll();
         memberRepository.deleteAll();
         userAccountRepository.deleteAll();
@@ -382,13 +395,20 @@ class SecurityRbacIntegrationTest {
     }
 
     @Test
-    void frontendDoesNotInterpolateMemberNamesIntoInlineHandlers() throws Exception {
+    void frontendUsesDelegatedListenersWithoutInlineHandlers() throws Exception {
         String appJs = new String(new ClassPathResource("static/js/app.js")
                 .getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        String indexHtml = new String(new ClassPathResource("static/index.html")
+                .getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
-        assertThat(appJs).contains("onclick=\"viewMemberUsage(${m.id})\"");
-        assertThat(appJs).doesNotContain("viewMemberUsage(${m.id}, '");
+        assertThat(appJs).doesNotContain("onclick=");
+        assertThat(appJs).doesNotContain("onsubmit=");
+        assertThat(appJs).doesNotContain("style=\"");
         assertThat(appJs).doesNotContain("escapeJs(");
+        assertThat(appJs).doesNotContain("eval(");
+        assertThat(indexHtml).doesNotContain("onclick=");
+        assertThat(indexHtml).doesNotContain("onsubmit=");
+        assertThat(indexHtml).contains("rel=\"noopener noreferrer\"");
     }
 
     @Test
@@ -413,8 +433,173 @@ class SecurityRbacIntegrationTest {
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
                 .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().string("Cross-Origin-Opener-Policy", "same-origin"))
+                .andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"))
                 .andExpect(header().string("Permissions-Policy", containsString("camera=()")))
+                .andExpect(header().string("Content-Security-Policy", containsString("script-src 'self'")))
+                .andExpect(header().string("Content-Security-Policy", containsString("default-src 'self'")))
                 .andExpect(header().string("Content-Security-Policy", containsString("object-src 'none'")))
                 .andExpect(header().string("Cache-Control", containsString("no-store")));
+    }
+
+    @Test
+    void likeWildcardsAreEscapedAndPartialBookingFiltersEnforceAccessControl() throws Exception {
+        String adminToken = login("admin", "admin123");
+        String anaToken = login("ana", "ana123");
+
+        // '%' and '_' must be treated as literal characters, not SQL LIKE wildcards
+        mockMvc.perform(get("/api/miembros")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("nombre", "%"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        mockMvc.perform(get("/api/miembros")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("nombre", "_"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        // MEMBER cannot bypass staff filter check by passing only salaId or only fecha
+        mockMvc.perform(get("/api/reservas")
+                        .header("Authorization", "Bearer " + anaToken)
+                        .param("salaId", String.valueOf(room.getId())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("RN-13"));
+
+        mockMvc.perform(get("/api/reservas")
+                        .header("Authorization", "Bearer " + anaToken)
+                        .param("fecha", demoDate.toString()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("RN-13"));
+
+        // Staff passing incomplete salaId without fecha gets 400 VALIDATION instead of unfiltered dump
+        mockMvc.perform(get("/api/reservas")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("salaId", String.valueOf(room.getId())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDATION"));
+    }
+
+    @Test
+    void logoutRevokesJwtDeletedAccountInvalidatesTokenAndForgedClaimsAreRejected() throws Exception {
+        String anaToken = login("ana", "ana123");
+
+        mockMvc.perform(post("/auth/logout")
+                        .header("Authorization", "Bearer " + anaToken))
+                .andExpect(status().isOk());
+
+        // Revoked token cannot be reused
+        mockMvc.perform(get("/auth/perfil")
+                        .header("Authorization", "Bearer " + anaToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("AUTH"));
+
+        // Deleting a member account immediately invalidates its active JWT
+        String recepToken = login("recepcion", "recep123");
+        String tempJson = mockMvc.perform(post("/api/miembros")
+                        .header("Authorization", "Bearer " + recepToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documento":"666001",
+                                  "nombre":"Temp Revocado",
+                                  "email":"revocado@coworkhub.com",
+                                  "planId":%d,
+                                  "usuario":"revocado",
+                                  "contrasena":"secret123"
+                                }
+                                """.formatted(plan.getId())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Number tempId = JsonPath.read(tempJson, "$.id");
+        String tempToken = login("revocado", "secret123");
+
+        mockMvc.perform(delete("/api/miembros/" + tempId)
+                        .header("Authorization", "Bearer " + recepToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/sedes")
+                        .header("Authorization", "Bearer " + tempToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("AUTH"));
+
+        // Token signed with valid key but missing issuer / jti or mismatched role is rejected
+        Instant now = Instant.now();
+        String forgedRoleToken = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).build(),
+                JwtClaimsSet.builder()
+                        .issuer(TokenService.ISSUER)
+                        .id("forged-jti-1")
+                        .subject("ana")
+                        .issuedAt(now)
+                        .expiresAt(now.plusSeconds(3600))
+                        .claim("role", "ADMIN")
+                        .build()
+        )).getTokenValue();
+
+        mockMvc.perform(get("/api/miembros")
+                        .header("Authorization", "Bearer " + forgedRoleToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("AUTH"));
+    }
+
+    @Test
+    void bruteForceRateLimitingBcryptBoundsBusinessLimitsAndAuditLogSanitization(CapturedOutput output) throws Exception {
+        // Oversized password (> 72 chars) is rejected before BCrypt hashing
+        String oversizedPassword = "a".repeat(80);
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"usuario":"admin","contrasena":"%s"}
+                                """.formatted(oversizedPassword)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDATION"));
+
+        // Business bounds: overage discount > 1.00 is rejected to prevent negative room costs
+        String adminToken = login("admin", "admin123");
+        mockMvc.perform(post("/api/planes")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre":"Invalido","horasIncluidas":10,"descuentoExcedente":1.50,"maxReservasActivas":2}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDATION"));
+
+        // Leading/trailing whitespace cannot bypass uniqueness checks
+        mockMvc.perform(post("/api/miembros")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documento":"  101  ",
+                                  "nombre":"Duplicado Espacios",
+                                  "email":"duplicado@coworkhub.com",
+                                  "planId":%d,
+                                  "usuario":"dupesp",
+                                  "contrasena":"secret123"
+                                }
+                                """.formatted(plan.getId())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("RN-11"));
+
+        // 5 failed logins trigger 429 RATE_LIMIT on the 6th attempt, and CRLF in username is sanitized in logs
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"usuario\":\"atacante\\r\\nFAKE_LOG\",\"contrasena\":\"mal\"}"))
+                    .andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuario\":\"atacante\\r\\nFAKE_LOG\",\"contrasena\":\"mal\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.codigo").value("RATE_LIMIT"));
+
+        assertThat(output.getAll()).contains("event=LOGIN_FAILURE");
+        assertThat(output.getAll()).contains("event=LOGIN_RATE_LIMITED");
+        assertThat(output.getAll()).doesNotContain("\nFAKE_LOG");
+        assertThat(SecurityAuditLogger.sanitize("user\r\ninjected")).isEqualTo("user__injected");
     }
 }
