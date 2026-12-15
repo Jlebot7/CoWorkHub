@@ -68,9 +68,10 @@ public class PlanServiceImpl implements PlanService {
     }
 
     private void assertUnique(String nombre, Long id) {
+        String normalized = nombre.trim();
         boolean exists = id == null
-                ? plans.existsByNameIgnoreCase(nombre)
-                : plans.existsByNameIgnoreCaseAndIdNot(nombre, id);
+                ? plans.existsByNameIgnoreCase(normalized)
+                : plans.existsByNameIgnoreCaseAndIdNot(normalized, id);
         if (exists) {
             throw new BusinessRuleException("RN-11", "Ya existe un plan con ese nombre");
         }
