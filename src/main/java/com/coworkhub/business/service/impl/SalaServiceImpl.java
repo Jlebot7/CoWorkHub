@@ -97,9 +97,10 @@ public class SalaServiceImpl implements SalaService {
     }
 
     private void assertUniqueName(Long sedeId, String nombre, Long id) {
+        String normalized = nombre.trim();
         boolean exists = id == null
-                ? rooms.existsByLocation_IdAndNameIgnoreCase(sedeId, nombre)
-                : rooms.existsByLocation_IdAndNameIgnoreCaseAndIdNot(sedeId, nombre, id);
+                ? rooms.existsByLocation_IdAndNameIgnoreCase(sedeId, normalized)
+                : rooms.existsByLocation_IdAndNameIgnoreCaseAndIdNot(sedeId, normalized, id);
         if (exists) {
             throw new BusinessRuleException("RN-11", "Ya existe una sala con ese nombre en la sede");
         }
