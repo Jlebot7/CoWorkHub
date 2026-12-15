@@ -1,122 +1,66 @@
-# Auditoría de seguridad — OWASP Top 10 (2021)
+# Auditoría y Remediación de Seguridad — OWASP Top 10 (2021)
 
 - **Proyecto:** CoWorkHub
 - **Fecha:** 2026-12-15
-- **Alcance:** código Java, configuración de Spring Security, frontend estático, dependencias Maven y pruebas automatizadas.
-- **Método:** revisión estática de la superficie de ataque, búsqueda de patrones inseguros, pruebas de integración con payloads y consulta de vulnerabilidades conocidas a OSV.
+- **Alcance:** código Java (controladores, servicios, repositorios, seguridad JWT, manejo de errores), configuración de Spring Security y Actuator, frontend estático (`index.html`, `styles.css`, `app.js`), dependencias Maven y suite de pruebas automatizadas.
+- **Guías de referencia:** `TASK.pdf`, `rubrica.md`, `STATUS.json` y OWASP Top 10 (2021).
+
+---
 
 ## Resumen ejecutivo
 
-No se encontraron consultas SQL construidas dinámicamente ni puntos de inyección SQL. Todas las consultas usan Spring Data JPA (métodos derivados o JPQL con parámetros nombrados); la única sentencia JDBC es la constante `SELECT CURDATE()` de `ClockConfig`.
+Se realizó una auditoría integral bajo el estándar **OWASP Top 10 (2021)** y se corrigieron las vulnerabilidades y brechas residuales detectadas sin alterar los contratos funcionales ni los 14 escenarios de aceptación exigidos en `TASK.pdf` y `rubrica.md`:
 
-Se identificó **un XSS almacenado** en el frontend: el nombre de un miembro se interpolaba dentro de un atributo `onclick` con un escape de JavaScript insuficiente. Un nombre que contuviera una comilla doble podía cerrar el atributo e inyectar un manejador de eventos. El vector fue eliminado y se añadió una prueba de regresión.
+1. **A01 — Broken Access Control:** Se añadió autorización explícita `@PreAuthorize` en todos los endpoints autenticados, se cerró una omisión de validación de rol en filtros parciales de `GET /api/reservas` (`?salaId=` o `?fecha=` individuales) y se invalidan inmediatamente los JWT de cuentas eliminadas o con rol discrepante en base de datos.
+2. **A02 — Cryptographic Failures:** Se reforzó `AppSettingsValidator` para exigir al menos **32 bytes efectivos en UTF-8 (256 bits)** no vacíos para `app.jwt.secret` y un rango válido (`1..1440` min) de expiración; además, `TokenService` y `JwtConfig` emiten y validan `iss` (`coworkhub`), `jti` y `exp` con HS256.
+3. **A03 — Injection (SQLi, LIKE Wildcards, XSS, CRLF):**
+   - Todas las consultas usan JPA/JPQL parametrizado; además, se escaparon explícitamente los comodines `%`, `_` y `!` (`ESCAPE '!'`) en la búsqueda de miembros por nombre para impedir extracción masiva por comodines `LIKE`.
+   - Se eliminaron **todos** los manejadores inline (`onclick`, `onsubmit`) y estilos inline del frontend (`app.js`, `index.html`), sustituyéndolos por delegación con `addEventListener`, escapado completo `escapeHtml` y `rel="noopener noreferrer"`.
+   - Se sanitizan `\r`, `\n` y caracteres de control en `SecurityAuditLogger` para impedir **Log Injection (CWE-117)**.
+4. **A04 — Insecure Design:** Se añadieron cotas superiores de negocio en todos los DTOs (`@DecimalMax("1.00")` en `PlanRequest.descuentoExcedente` para impedir costos negativos de sala, `@Max(1000)` y `Math.addExact` en cantidades de servicios para evitar desbordamiento entero, `@Size(max=...)` alineado con las columnas JPA) y normalización `trim()` previa a las validaciones de unicidad (`RN-11`).
+5. **A05 — Security Misconfiguration:** Gracias a la eliminación de scripts inline, se activó una **Content-Security-Policy estricta** con `default-src 'self'; script-src 'self'`, junto con `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `X-Content-Type-Options: nosniff` y `X-Frame-Options: DENY`. En Actuator se deshabilitó la exposición de variables de entorno (`management.info.env.enabled=false`) y detalles internos de salud (`management.endpoint.health.show-details=never`).
+6. **A07 — Identification and Authentication Failures:** Se impuso `@Size(max = 72)` en contraseñas para evitar **DoS por hashing BCrypt de entradas gigantes** y truncamiento silencioso a 72 bytes, se añadió verificación BCrypt en tiempo constante contra un hash señuelo para mitigar enumeración de usuarios por tiempos de respuesta, se implementó protección contra fuerza bruta (`LoginAttemptService`, `429 RATE_LIMIT`) y revocación de tokens en servidor mediante `POST /auth/logout` (`TokenRevocationService`).
+7. **A09 — Security Logging and Monitoring Failures:** Se incorporó `SecurityAuditLogger` (`SECURITY_AUDIT`) para registrar inicios de sesión exitosos y fallidos, bloqueos por fuerza bruta (`429`), cierres de sesión, accesos no autenticados (`401`), denegaciones de permisos (`403`), acciones administrativas sobre miembros y errores internos `500`.
 
-También se endurecieron las respuestas de error (ya no reflejan detalles internos), se añadieron cabeceras defensivas y se incorporaron pruebas con payloads de inyección SQL/XSS. Las 19 dependencias principales consultadas en OSV no presentan vulnerabilidades conocidas para las versiones resueltas.
+---
 
-## Resultado por categoría
+## Matriz OWASP Top 10 (2021)
 
-| Categoría | Resultado | Evidencia principal |
+| Categoría | Estado final | Controles y correcciones aplicadas |
 | --- | --- | --- |
-| A01 — Broken Access Control | Sin hallazgos | RBAC con `@PreAuthorize` y evaluación de propiedad `@ownership`; pruebas de IDOR en `SecurityRbacIntegrationTest`. |
-| A02 — Cryptographic Failures | Sin hallazgos; riesgo de despliegue | Contraseñas con BCrypt; JWT HS256 con secreto de mínimo 32 caracteres y expiración de 60 minutos. |
-| A03 — Injection | SQLi no encontrada; XSS corregido | Repositorios JPA parametrizados; salida HTML escapada; se eliminó la interpolación insegura en `app.js`. |
-| A04 — Insecure Design | Sin hallazgos | Reglas de negocio, límites de plan, bloqueo pesimista y validación de transiciones. |
-| A05 — Security Misconfiguration | Endurecido | Errores genéricos, cabeceras CSP/Referrer-Policy/Permissions-Policy, actuator limitado a `health`/`info`. |
-| A06 — Vulnerable and Outdated Components | Sin hallazgos | Consulta OSV de Spring Boot, Spring Framework, Spring Security, Tomcat, Hibernate, Jackson, MySQL, Nimbus, Logback, Log4j, SnakeYAML, Commons Lang, SpringDoc, Swagger, HikariCP y Lombok. |
-| A07 — Identification and Authentication Failures | Sin hallazgos críticos; riesgo residual | BCrypt, mensajes de login genéricos, JWT firmado y con expiración; no hay rate limiting ni bloqueo de cuenta. |
-| A08 — Software and Data Integrity Failures | Sin hallazgos | Sin deserialización polimórfica, sin `eval`, sin carga de artefactos en tiempo de ejecución; dependencias desde Maven Central. |
-| A09 — Security Logging and Monitoring Failures | Riesgo residual | No se registran intentos fallidos de autenticación ni denegaciones de acceso. |
-| A10 — Server-Side Request Forgery | No aplica | La aplicación no realiza peticiones HTTP salientes ni carga URL proporcionadas por el usuario. |
+| **A01 — Broken Access Control** | **Corregido y verificado** | `@PreAuthorize` explícito en todos los controladores; evaluación de propiedad `@ownership`; bloqueo de filtros parciales de staff en `/api/reservas`; rechazo inmediato (`401 AUTH`) de tokens cuya cuenta fue eliminada o cuyo rol no coincide en BD. |
+| **A02 — Cryptographic Failures** | **Corregido y verificado** | Contraseñas con `BCryptPasswordEncoder`; JWT HS256 con validación de 256 bits reales (`>= 32` bytes UTF-8 no vacíos), validación de `iss=coworkhub`, `jti` y `exp`. |
+| **A03 — Injection** | **Corregido y verificado** | Consultas JPA/JPQL parametrizadas; escape `LIKE ... ESCAPE '!'` en filtros de texto; cero manejadores inline en HTML/JS; `escapeHtml` sistemático; sanitización anti-CRLF en logs. |
+| **A04 — Insecure Design** | **Corregido y verificado** | `@DecimalMax("1.00")` en descuentos; `@Max` y `Math.addExact` contra overflow entero; `@Size(max=...)` según longitud de columnas JPA; `trim()` antes de unicidad `RN-11`; bloqueo pesimista `PESSIMISTIC_WRITE` en reservas simultáneas (`RN-01`). |
+| **A05 — Security Misconfiguration** | **Corregido y verificado** | CSP con `default-src 'self'; script-src 'self'`; cabeceras `COOP`, `CORP`, `nosniff`, `DENY`, `Referrer-Policy` y `Permissions-Policy`; errores estandarizados sin trazas internas; Actuator limitado a `health` (`{"status":"UP"}`) e `info` del reloj (`management.info.env.enabled=false`). |
+| **A06 — Vulnerable and Outdated Components** | **Sin vulnerabilidades conocidas** | Verificación en OSV de Spring Boot 4.1.2, Spring Framework 7.0.10, Spring Security 7.1.2, Tomcat 11.0.27, Hibernate 7.4.13, Jackson 3.1.7, MySQL Connector/J 9.7.0, Nimbus JOSE+JWT 10.9.1, SpringDoc 3.2.0, HikariCP 7.0.2 y Logback 1.5.38. |
+| **A07 — Identification and Authentication Failures** | **Corregido y verificado** | Límite de 72 caracteres en contraseñas (anti-DoS BCrypt); verificación BCrypt dummy contra enumeración por timing; rate limiting de intentos fallidos (`LoginAttemptService` -> `429 RATE_LIMIT`); revocación de `jti` en `POST /auth/logout` (`TokenRevocationService`). |
+| **A08 — Software and Data Integrity Failures** | **Verificado** | DTOs inmutables (`record`) con Bean Validation; sin deserialización polimórfica insegura; sin `eval`/`new Function` ni scripts externos de terceros. |
+| **A09 — Security Logging and Monitoring Failures** | **Corregido y verificado** | Logger dedicado `SECURITY_AUDIT` (`SecurityAuditLogger`) para `LOGIN_SUCCESS`, `LOGIN_FAILURE`, `LOGIN_RATE_LIMITED`, `LOGOUT`, `AUTH_REQUIRED`, `ACCESS_DENIED`, `ADMIN_ACTION` y `UNEXPECTED_ERROR`, con sanitización anti-CRLF. |
+| **A10 — Server-Side Request Forgery (SSRF)** | **No aplica / Seguro** | El backend no realiza peticiones HTTP salientes ni procesa URLs suministradas por usuarios. |
 
-## Detalle de los controles verificados
+---
 
-### Inyección SQL
+## Recomendaciones adicionales para despliegue en producción
 
-- No hay `nativeQuery`, `createNativeQuery`, `JdbcTemplate`, `EntityManager.createQuery` con concatenación ni `Statement` con entrada de usuario.
-- Los filtros (`nombre`, `estado`, `sedeId`, `miembroId`, fechas) se enlazan como parámetros de JPA; los tipos numéricos y enum se convierten antes de llegar a la consulta.
-- El filtro `nombre` usa `ContainingIgnoreCase`, que genera un `LIKE` parametrizado. Los caracteres `%` y `_` actúan como comodines de `LIKE`, no como sintaxis SQL.
-- `ClockConfig` ejecuta únicamente la constante `SELECT CURDATE()` sin interpolación.
+Los valores por defecto de desarrollo permiten ejecutar la evaluación académica con `mvn spring-boot:run` según `TASK.pdf`. Para un entorno productivo real se recomienda:
 
-Pruebas añadidas en `SecurityRbacIntegrationTest`:
+1. Definir `COWORKHUB_JWT_SECRET` mediante gestor de secretos con un valor aleatorio de alta entropía (>= 32 bytes) y servir todo el tráfico exclusivamente bajo **HTTPS / TLS** (añadiendo HSTS en el proxy inverso o servidor).
+2. Desactivar `spring.jpa.hibernate.ddl-auto=create` y `spring.sql.init.mode=always`, empleando migraciones versionadas (`ddl-auto=validate`) sin credenciales de demostración.
+3. Si se despliegan múltiples réplicas detrás de un balanceador, respaldar `LoginAttemptService` y `TokenRevocationService` en un almacén compartido (por ejemplo, Redis) y restringir el acceso público a Swagger UI.
 
-- Login con `admin' OR '1'='1` y `admin'--` responde `401`.
-- `GET /api/miembros?nombre=' OR '1'='1` devuelve una lista vacía, no todos los registros.
-- `sedeId=1 OR 1=1` y un `id` de reserva con el mismo payload responden `400` por conversión de tipo.
+---
 
-### XSS
-
-- `app.js` escapa con `escapeHtml` los nombres, ciudades, direcciones, documentos, planes y servicios antes de insertarlos con `innerHTML`.
-- Los mensajes se muestran con `textContent` (`showToast`, datos del usuario).
-- **Hallazgo corregido:** `viewMemberUsage(${m.id}, '${escapeJs(m.nombre)}')` interpolaba el nombre en un `onclick`. `escapeJs` solo escapaba `'` y `\`, no `"`, por lo que un nombre como `"><img src=x onerror=alert(1)>` podía inyectar atributos HTML. Ahora el manejador recibe solo el id numérico y el nombre se obtiene del estado ya cargado.
-- Se añadió una prueba que verifica que `app.js` no vuelve a interpolar nombres en manejadores inline.
-- La CSP añadida restringe `object-src`, `base-uri`, `frame-ancestors` y `form-action`. No se declara `script-src` porque la interfaz usa manejadores inline; una CSP estricta requeriría migrarlos a escuchadores registrados con `addEventListener`.
-
-### Autenticación y sesión
-
-- Contraseñas almacenadas con `BCryptPasswordEncoder`.
-- Login con mensaje único para usuario inexistente o contraseña incorrecta.
-- JWT firmado con HS256; el decodificador fija el algoritmo y valida `exp`.
-- Token en `sessionStorage` y enviado en `Authorization: Bearer`; no se usan cookies de sesión.
-- `CSRF` está deshabilitado de forma justificada: la API es stateless y no autentica con cookies.
-- No hay CORS cruzado configurado; el frontend se sirve desde el mismo origen.
-
-### Autorización
-
-- `ADMIN` y `RECEPTIONIST` gestionan catálogos, miembros y reservas según su rol.
-- `MEMBER` solo puede consultar/crear/cancelar sus propios recursos.
-- La propiedad se valida tanto en anotaciones `@PreAuthorize` como en el servicio (`assertCanView`, `assertCanManage`, `resolveMemberId`).
-- La creación de miembros fuerza el rol `MEMBER`; el rol no es asignable desde la API.
-
-### Errores y cabeceras
-
-- `GlobalExceptionHandler` ya no incluye `ex.getMessage()` ni rutas internas en respuestas `400`, `401`, `404` y `405`.
-- Los errores inesperados responden `500` con un mensaje genérico.
-- Cabeceras activas: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cache-Control` con `no-store`, `Referrer-Policy: no-referrer`, `Permissions-Policy` y CSP parcial.
-
-## Dependencias
-
-Consulta realizada contra `https://api.osv.dev/v1/query` para las versiones resueltas por Maven:
-
-| Componente | Versión | Resultado |
-| --- | --- | --- |
-| Spring Boot | 4.1.2 | Sin vulnerabilidades conocidas |
-| Spring Framework | 7.0.10 | Sin vulnerabilidades conocidas |
-| Spring Security | 7.1.2 | Sin vulnerabilidades conocidas |
-| Tomcat Embed | 11.0.27 | Sin vulnerabilidades conocidas |
-| Hibernate ORM | 7.4.13.Final | Sin vulnerabilidades conocidas |
-| Jackson (3.x / 2.x) | 3.1.7 / 2.21.7 | Sin vulnerabilidades conocidas |
-| MySQL Connector/J | 9.7.0 | Sin vulnerabilidades conocidas |
-| Nimbus JOSE+JWT | 10.9.1 | Sin vulnerabilidades conocidas |
-| Logback | 1.5.38 | Sin vulnerabilidades conocidas |
-| Log4j API | 2.25.5 | Sin vulnerabilidades conocidas |
-| SnakeYAML | 2.6 | Sin vulnerabilidades conocidas |
-| Commons Lang | 3.20.0 | Sin vulnerabilidades conocidas |
-| SpringDoc / Swagger | 3.2.0 / 2.2.55 | Sin vulnerabilidades conocidas |
-| HikariCP | 7.0.2 | Sin vulnerabilidades conocidas |
-| Lombok | 1.18.48 | Sin vulnerabilidades conocidas |
-
-## Riesgos residuales y recomendaciones de producción
-
-Estos puntos no bloquean la entrega académica, pero deben atenderse antes de un despliegue real:
-
-1. **Secreto JWT por defecto:** `COWORKHUB_JWT_SECRET` tiene un valor de desarrollo conocido. En producción debe definirse un secreto aleatorio de al menos 32 caracteres y rotarse.
-2. **Credenciales de demostración:** `import.sql` y el README publican usuarios y contraseñas de prueba. No deben existir en producción.
-3. **Esquema y semilla automáticos:** `spring.jpa.hibernate.ddl-auto=create` y `spring.sql.init.mode=always` recrean la base en cada arranque. En producción usar migraciones y `ddl-auto=validate`.
-4. **Sin rate limiting ni bloqueo de cuenta:** añadir límite de intentos por usuario/IP para reducir fuerza bruta y rociado de credenciales.
-5. **Sin revocación de tokens:** el logout es local; un token robado sigue siendo válido hasta su expiración. Considerar lista de revocación o tokens de corta duración con refresh.
-6. **Sin auditoría de seguridad:** registrar intentos fallidos, denegaciones `403` y cambios administrativos.
-7. **Swagger y actuator públicos:** son requisito de la entrega; en producción conviene restringirlos o deshabilitarlos.
-8. **CSP parcial:** al no declarar `script-src`, no mitiga por sí sola una futura inyección de scripts inline. La mitigación principal es el escape de salida y, a futuro, migrar los manejadores inline a `addEventListener` para habilitar una CSP estricta.
-
-## Reproducción
+## Verificación automatizada
 
 ```bash
-# Suite completa (incluye las pruebas de inyección y cabeceras)
+# Ejecutar toda la suite (reglas de negocio, concurrencia, E2E, OpenAPI y pruebas OWASP Top 10)
 mvn test
-
-# Búsqueda de patrones de inyección SQL
-rg -n "nativeQuery|createNativeQuery|JdbcTemplate|createStatement|executeQuery" src/main/java
-
-# Búsqueda de sumideros DOM
-rg -n "innerHTML|outerHTML|insertAdjacentHTML|eval\\(|new Function" src/main/resources/static
 ```
+
+Pruebas de seguridad verificadas en `SecurityRbacIntegrationTest`:
+- Autenticación obligatoria en rutas protegidas y rechazo de tokens alterados, revocados (`POST /auth/logout`), con `role` forjado o pertenecientes a cuentas eliminadas (`401 AUTH`).
+- Control de acceso por rol (`ADMIN`, `RECEPTIONIST`, `MEMBER`), propiedad de recursos (`@ownership`) y bloqueo de filtros parciales de reservas (`403 RN-13` / `400 VALIDATION`).
+- Payloads de inyección SQL en login, parámetros numéricos y filtros de texto, así como escape literal de comodines `%` y `_` en búsquedas `LIKE`.
+- Transporte seguro de payloads XSS como JSON con `X-Content-Type-Options: nosniff`, ausencia total de manejadores inline (`onclick`, `onsubmit`, `style`) en el frontend y presencia de `script-src 'self'` en `Content-Security-Policy`.
+- Rechazo de contraseñas mayores a 72 caracteres, validación de límites de descuento (`<= 1.00`), normalización de espacios en unicidad (`RN-11`), bloqueo `429 RATE_LIMIT` ante fuerza bruta y sanitización anti-CRLF en `SECURITY_AUDIT`.
