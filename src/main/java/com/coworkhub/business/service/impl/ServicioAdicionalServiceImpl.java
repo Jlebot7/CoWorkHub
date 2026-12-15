@@ -70,9 +70,10 @@ public class ServicioAdicionalServiceImpl implements ServicioAdicionalService {
     }
 
     private void assertUnique(String nombre, Long id) {
+        String normalized = nombre.trim();
         boolean exists = id == null
-                ? services.existsByNameIgnoreCase(nombre)
-                : services.existsByNameIgnoreCaseAndIdNot(nombre, id);
+                ? services.existsByNameIgnoreCase(normalized)
+                : services.existsByNameIgnoreCaseAndIdNot(normalized, id);
         if (exists) {
             throw new BusinessRuleException("RN-11", "Ya existe un servicio con ese nombre");
         }
