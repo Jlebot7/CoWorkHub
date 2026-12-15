@@ -141,17 +141,21 @@ public class ReservaServiceImpl implements ReservaService {
     @Override
     @Transactional(readOnly = true)
     public List<ReservaResponse> listar(Long miembroId, Long salaId, LocalDate fecha, BookingStatus estado) {
+        if (salaId != null || fecha != null || estado != null) {
+            requireStaff();
+        }
+        if ((salaId != null) != (fecha != null)) {
+            throw new IllegalArgumentException("Debe indicar salaId y fecha conjuntamente");
+        }
         List<Booking> result;
         if (miembroId != null) {
             assertCanViewMember(miembroId);
             result = bookings.findByMember_IdOrderByStartTimeDesc(miembroId);
-        } else if (salaId != null && fecha != null) {
-            requireStaff();
+        } else if (salaId != null) {
             LocalDateTime from = fecha.atStartOfDay();
             result = bookings.findByRoom_IdAndStartTimeGreaterThanEqualAndStartTimeLessThanOrderByStartTime(
                     salaId, from, from.plusDays(1));
         } else if (estado != null) {
-            requireStaff();
             result = bookings.findByStatusOrderByStartTimeDesc(estado);
         } else if (currentUser.role() == Role.MEMBER) {
             Long mine = currentUser.memberId();
@@ -160,6 +164,7 @@ public class ReservaServiceImpl implements ReservaService {
             }
             result = bookings.findByMember_IdOrderByStartTimeDesc(mine);
         } else {
+            requireStaff();
             result = bookings.findAllByOrderByStartTimeDesc();
         }
         return result.stream().map(Mappers::reserva).toList();
@@ -219,7 +224,16 @@ public class ReservaServiceImpl implements ReservaService {
                 .orElseThrow(() -> new NotFoundException("No existe el servicio " + request.servicioId()));
         for (BookingItem item : booking.getItems()) {
             if (item.getService().getId().equals(service.getId())) {
-                item.setQuantity(item.getQuantity() + request.cantidad());
+                int updatedQuantity;
+                try {
+                    updatedQuantity = Math.addExact(item.getQuantity(), request.cantidad());
+                } catch (ArithmeticException ex) {
+                    throw new IllegalArgumentException("La cantidad total del servicio excede el límite permitido");
+                }
+                if (updatedQuantity > 1_000) {
+                    throw new IllegalArgumentException("La cantidad total del servicio excede el límite permitido");
+                }
+                item.setQuantity(updatedQuantity);
                 return;
             }
         }
@@ -271,7 +285,8 @@ public class ReservaServiceImpl implements ReservaService {
     }
 
     private void requireStaff() {
-        if (currentUser.role() == Role.MEMBER) {
+        Role role = currentUser.role();
+        if (role != Role.ADMIN && role != Role.RECEPTIONIST) {
             throw new ForbiddenException("No tiene permiso para ese filtro de reservas");
         }
     }
