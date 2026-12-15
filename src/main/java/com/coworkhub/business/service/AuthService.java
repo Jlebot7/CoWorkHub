@@ -5,6 +5,7 @@ import com.coworkhub.business.dto.LoginResponse;
 import com.coworkhub.business.dto.PerfilResponse;
 
 public interface AuthService {
-    LoginResponse login(LoginRequest request);
+    LoginResponse login(LoginRequest request, String clientIp);
+    void logout();
     PerfilResponse perfil();
 }
