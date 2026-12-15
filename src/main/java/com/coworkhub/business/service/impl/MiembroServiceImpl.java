@@ -19,6 +19,8 @@ import com.coworkhub.persistence.repository.BookingRepository;
 import com.coworkhub.persistence.repository.MemberRepository;
 import com.coworkhub.persistence.repository.MembershipPlanRepository;
 import com.coworkhub.persistence.repository.UserAccountRepository;
+import com.coworkhub.security.CurrentUser;
+import com.coworkhub.security.SecurityAuditLogger;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +41,8 @@ public class MiembroServiceImpl implements MiembroService {
     private final PasswordEncoder passwordEncoder;
     private final MonthlyUsageCalculator usageCalculator;
     private final BookingPolicy policy;
+    private final CurrentUser currentUser;
+    private final SecurityAuditLogger auditLogger;
 
     public MiembroServiceImpl(
             MemberRepository members,
@@ -47,7 +51,9 @@ public class MiembroServiceImpl implements MiembroService {
             BookingRepository bookings,
             PasswordEncoder passwordEncoder,
             MonthlyUsageCalculator usageCalculator,
-            BookingPolicy policy
+            BookingPolicy policy,
+            CurrentUser currentUser,
+            SecurityAuditLogger auditLogger
     ) {
         this.members = members;
         this.plans = plans;
@@ -56,6 +62,8 @@ public class MiembroServiceImpl implements MiembroService {
         this.passwordEncoder = passwordEncoder;
         this.usageCalculator = usageCalculator;
         this.policy = policy;
+        this.currentUser = currentUser;
+        this.auditLogger = auditLogger;
     }
 
     @Override
@@ -64,9 +72,9 @@ public class MiembroServiceImpl implements MiembroService {
         List<Member> result;
         boolean hasName = nombre != null && !nombre.isBlank();
         if (hasName && estado != null) {
-            result = members.findByFullNameContainingIgnoreCaseAndStatus(nombre.trim(), estado);
+            result = members.searchByFullNameAndStatus(escapeLikePattern(nombre.trim()), estado);
         } else if (hasName) {
-            result = members.findByFullNameContainingIgnoreCase(nombre.trim());
+            result = members.searchByFullName(escapeLikePattern(nombre.trim()));
         } else if (estado != null) {
             result = members.findByStatus(estado);
         } else {
@@ -83,40 +91,52 @@ public class MiembroServiceImpl implements MiembroService {
 
     @Override
     public MiembroResponse crear(MiembroRequest request) {
-        assertDocument(request.documento(), null);
-        assertEmail(request.email(), null);
-        if (accounts.existsByUsernameIgnoreCase(request.usuario())) {
+        String documento = request.documento().trim();
+        String email = request.email().trim();
+        String usuario = request.usuario().trim();
+        String nombre = request.nombre().trim();
+
+        assertDocument(documento, null);
+        assertEmail(email, null);
+        if (accounts.existsByUsernameIgnoreCase(usuario)) {
             throw new BusinessRuleException("RN-11", "Ya existe un usuario con ese nombre");
         }
         MembershipPlan plan = plans.findById(request.planId())
                 .orElseThrow(() -> new NotFoundException("No existe el plan " + request.planId()));
 
         UserAccount account = new UserAccount();
-        account.setUsername(request.usuario().trim());
+        account.setUsername(usuario);
         account.setPassword(passwordEncoder.encode(request.contrasena()));
         account.setRole(Role.MEMBER);
 
         Member member = new Member();
-        member.setDocumentNumber(request.documento().trim());
-        member.setFullName(request.nombre().trim());
-        member.setEmail(request.email().trim());
+        member.setDocumentNumber(documento);
+        member.setFullName(nombre);
+        member.setEmail(email);
         member.setStatus(MemberStatus.ACTIVE);
         member.setPlan(plan);
         member.setUserAccount(account);
-        return Mappers.miembro(members.save(member));
+        Member saved = members.save(member);
+        auditLogger.adminAction(currentUser.username(), "MEMBER_CREATED", "memberId=" + saved.getId() + ",user=" + usuario);
+        return Mappers.miembro(saved);
     }
 
     @Override
     public MiembroResponse actualizar(Long id, MiembroUpdateRequest request) {
         Member member = find(id);
-        assertDocument(request.documento(), id);
-        assertEmail(request.email(), id);
+        String documento = request.documento().trim();
+        String email = request.email().trim();
+        String nombre = request.nombre().trim();
+
+        assertDocument(documento, id);
+        assertEmail(email, id);
         MembershipPlan plan = plans.findById(request.planId())
                 .orElseThrow(() -> new NotFoundException("No existe el plan " + request.planId()));
-        member.setDocumentNumber(request.documento().trim());
-        member.setFullName(request.nombre().trim());
-        member.setEmail(request.email().trim());
+        member.setDocumentNumber(documento);
+        member.setFullName(nombre);
+        member.setEmail(email);
         member.setPlan(plan);
+        auditLogger.adminAction(currentUser.username(), "MEMBER_UPDATED", "memberId=" + id);
         return Mappers.miembro(member);
     }
 
@@ -124,6 +144,7 @@ public class MiembroServiceImpl implements MiembroService {
     public MiembroResponse suspender(Long id) {
         Member member = find(id);
         member.setStatus(MemberStatus.SUSPENDED);
+        auditLogger.adminAction(currentUser.username(), "MEMBER_SUSPENDED", "memberId=" + id);
         return Mappers.miembro(member);
     }
 
@@ -131,6 +152,7 @@ public class MiembroServiceImpl implements MiembroService {
     public MiembroResponse activar(Long id) {
         Member member = find(id);
         member.setStatus(MemberStatus.ACTIVE);
+        auditLogger.adminAction(currentUser.username(), "MEMBER_ACTIVATED", "memberId=" + id);
         return Mappers.miembro(member);
     }
 
@@ -140,7 +162,9 @@ public class MiembroServiceImpl implements MiembroService {
         if (bookings.existsByMember_Id(id)) {
             throw new BusinessRuleException("RN-12", "No se puede eliminar un miembro con reservas");
         }
+        String username = member.getUserAccount() == null ? "-" : member.getUserAccount().getUsername();
         members.delete(member);
+        auditLogger.adminAction(currentUser.username(), "MEMBER_DELETED", "memberId=" + id + ",user=" + username);
     }
 
     @Override
@@ -179,5 +203,12 @@ public class MiembroServiceImpl implements MiembroService {
         if (exists) {
             throw new BusinessRuleException("RN-11", "Ya existe un miembro con ese email");
         }
+    }
+
+    private static String escapeLikePattern(String value) {
+        return value
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
     }
 }
