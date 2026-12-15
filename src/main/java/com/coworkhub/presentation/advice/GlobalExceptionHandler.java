@@ -4,6 +4,10 @@ import com.coworkhub.business.dto.ErrorResponse;
 import com.coworkhub.business.exception.BusinessRuleException;
 import com.coworkhub.business.exception.ForbiddenException;
 import com.coworkhub.business.exception.NotFoundException;
+import com.coworkhub.business.exception.TooManyRequestsException;
+import com.coworkhub.security.CurrentUser;
+import com.coworkhub.security.SecurityAuditLogger;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -30,6 +34,14 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    private final SecurityAuditLogger auditLogger;
+    private final CurrentUser currentUser;
+
+    public GlobalExceptionHandler(SecurityAuditLogger auditLogger, CurrentUser currentUser) {
+        this.auditLogger = auditLogger;
+        this.currentUser = currentUser;
+    }
+
     @ExceptionHandler(BusinessRuleException.class)
     public ResponseEntity<ErrorResponse> handleBusinessRule(BusinessRuleException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -54,14 +66,22 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of("Recurso no encontrado", "NOT_FOUND"));
     }
 
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ErrorResponse> handleTooManyRequests(TooManyRequestsException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(ErrorResponse.of(ex.getMessage(), ex.getCodigo()));
+    }
+
     @ExceptionHandler(ForbiddenException.class)
-    public ResponseEntity<ErrorResponse> handleForbidden(ForbiddenException ex) {
+    public ResponseEntity<ErrorResponse> handleForbidden(ForbiddenException ex, HttpServletRequest request) {
+        auditLogger.accessDenied(currentUser.username(), request.getMethod(), request.getRequestURI(), request.getRemoteAddr());
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(ErrorResponse.of(ex.getMessage(), ex.getCodigo()));
     }
 
     @ExceptionHandler({AccessDeniedException.class, AuthorizationDeniedException.class})
-    public ResponseEntity<ErrorResponse> handleAccessDenied(Exception ex) {
+    public ResponseEntity<ErrorResponse> handleAccessDenied(Exception ex, HttpServletRequest request) {
+        auditLogger.accessDenied(currentUser.username(), request.getMethod(), request.getRequestURI(), request.getRemoteAddr());
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(ErrorResponse.of("No tiene permiso para esta operación", "RN-13"));
     }
@@ -105,7 +125,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class,
-            MissingServletRequestParameterException.class
+            MissingServletRequestParameterException.class,
+            IllegalArgumentException.class
     })
     public ResponseEntity<ErrorResponse> handleBadRequest(Exception ex) {
         return ResponseEntity.badRequest().body(ErrorResponse.of("Solicitud inválida", "VALIDATION"));
@@ -130,7 +151,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
+    public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
+        auditLogger.unexpectedError(request.getMethod(), request.getRequestURI(), ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ErrorResponse.of("Error interno del servidor", "INTERNAL_ERROR"));
     }
