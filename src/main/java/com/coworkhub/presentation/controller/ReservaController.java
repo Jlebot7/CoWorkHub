@@ -49,6 +49,7 @@ public class ReservaController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','RECEPTIONIST','MEMBER')")
     @Operation(summary = "Listar reservas según rol y filtros")
     public ResponseEntity<List<ReservaResponse>> listar(
             @RequestParam(required = false) Long miembroId,
