@@ -33,12 +33,14 @@ public class ServicioAdicionalController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','RECEPTIONIST','MEMBER')")
     @Operation(summary = "Listar todos los servicios adicionales")
     public ResponseEntity<List<ServicioResponse>> listar() {
         return ResponseEntity.ok(servicioAdicionalService.listar());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','RECEPTIONIST','MEMBER')")
     @Operation(summary = "Obtener un servicio adicional por id")
     public ResponseEntity<ServicioResponse> obtener(@PathVariable Long id) {
         return ResponseEntity.ok(servicioAdicionalService.obtener(id));
