@@ -74,8 +74,10 @@ Todos los valores tienen valores por defecto para desarrollo en `src/main/resour
 | `SPRING_DATASOURCE_URL` | URL JDBC de MySQL | `jdbc:mysql://localhost:3306/coworkhub?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Bogota` |
 | `SPRING_DATASOURCE_USERNAME` | Usuario de base de datos | `coworkhub` |
 | `SPRING_DATASOURCE_PASSWORD` | Contraseña de base de datos | `coworkhub` |
-| `COWORKHUB_JWT_SECRET` | Secreto HMAC-SHA256 (mín. 32 caracteres) | `coworkhub-dev-secret-key-32-chars-min` |
-| `APP_JWT_EXPIRATION_MINUTES` | Duración del token JWT en minutos | `60` |
+| `COWORKHUB_JWT_SECRET` | Secreto HMAC-SHA256 (mín. 32 bytes UTF-8) | `coworkhub-dev-secret-key-32-chars-min` |
+| `APP_JWT_EXPIRATION_MINUTES` | Duración del token JWT en minutos (`1..1440`) | `60` |
+| `APP_LOGIN_MAX_ATTEMPTS` | Máximo de intentos fallidos de login antes de bloqueo temporal (`429`) | `5` |
+| `APP_LOGIN_WINDOW_SECONDS` | Ventana de bloqueo/conteo de intentos fallidos en segundos | `300` |
 | `APP_RELOJ_MODO` | Modo del reloj de negocio (`demo` o `sistema`) | `demo` |
 | `APP_RELOJ_HORA_DEMO` | Hora fija en modo `demo` (`HH:mm`) | `08:00` |
 
@@ -143,9 +145,13 @@ Todas las violaciones de reglas de negocio responden `409 Conflict` con el códi
 
 ## Seguridad
 
-La aplicación aplica autenticación JWT (HS256), contraseñas con BCrypt, autorización por rol y propiedad, validación de entrada con Bean Validation, consultas JPA parametrizadas y escape de salida en el frontend. Las respuestas de error no exponen detalles internos y se añadieron cabeceras defensivas (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy` y CSP parcial).
+La aplicación aplica controles alineados con **OWASP Top 10 (2021)**:
+- **Autenticación y sesión (A02, A07):** contraseñas con BCrypt (límite de 72 caracteres contra DoS/truncamiento), comparación en tiempo constante contra enumeración de usuarios, protección contra fuerza bruta (`429 RATE_LIMIT`), JWT HS256 con validación de `iss`, `jti`, `exp`, revocación en servidor mediante `POST /auth/logout` e invalidación inmediata de cuentas eliminadas.
+- **Control de acceso e integridad de negocio (A01, A04):** autorización declarativa con `@PreAuthorize` y `@ownership`, validación estricta de rangos y longitudes (`@Size`, `@DecimalMax("1.00")`, `@Max`, control de overflow entero) y bloqueo pesimista ante reservas concurrentes.
+- **Prevención de inyección y XSS (A03, A05):** consultas JPA/JPQL parametrizadas con escape de comodines `LIKE`, frontend libre de manejadores inline (`addEventListener` delegado + `escapeHtml`), `Content-Security-Policy` estricta con `default-src 'self'; script-src 'self'`, cabeceras `nosniff`, `DENY`, `COOP`, `CORP`, `Referrer-Policy` y `Permissions-Policy`, respuestas de error sin filtración interna y Actuator endurecido.
+- **Auditoría (A09):** registro estructurado `SECURITY_AUDIT` con sanitización anti-CRLF para eventos de autenticación, bloqueos, denegaciones `401`/`403`, cambios administrativos sobre miembros y errores inesperados.
 
-La auditoría OWASP Top 10, las pruebas con payloads de inyección y los riesgos residuales para producción están documentados en [`docs/seguridad-owasp.md`](docs/seguridad-owasp.md).
+El detalle completo de hallazgos, remediaciones y pruebas se encuentra en [`docs/seguridad-owasp.md`](docs/seguridad-owasp.md).
 
 > Para producción: definir `COWORKHUB_JWT_SECRET`, usar HTTPS, sustituir las credenciales de demostración, desactivar `ddl-auto=create`/`import.sql`, restringir Swagger/actuator y añadir rate limiting.
 
