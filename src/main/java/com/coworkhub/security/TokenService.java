@@ -12,9 +12,12 @@ import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class TokenService {
+
+    public static final String ISSUER = "coworkhub";
 
     private final JwtEncoder encoder;
     private final Clock systemClock;
@@ -33,6 +36,8 @@ public class TokenService {
     public String emit(UserAccount account) {
         Instant now = Instant.now(systemClock);
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+                .issuer(ISSUER)
+                .id(UUID.randomUUID().toString())
                 .subject(account.getUsername())
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(expirationMinutes * 60))
