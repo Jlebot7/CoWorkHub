@@ -115,6 +115,21 @@ function logout() {
     $("login-view").classList.remove("hidden");
 }
 
+async function performLogout() {
+    const token = state.token;
+    logout();
+    if (token) {
+        try {
+            await fetch("/auth/logout", {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+        } catch {
+            // El estado local ya fue limpiado
+        }
+    }
+}
+
 async function loadAllData() {
     try {
         await Promise.all([
@@ -138,19 +153,19 @@ async function loadAllData() {
 // --- Catalogs ---
 async function loadSedes() {
     state.sedes = await api("/api/sedes");
-    const selectOpts = state.sedes.map((s) => `<option value="${s.id}">${escapeHtml(s.nombre)} (${escapeHtml(s.ciudad)})</option>`).join("");
+    const selectOpts = state.sedes.map((s) => `<option value="${Number(s.id)}">${escapeHtml(s.nombre)} (${escapeHtml(s.ciudad)})</option>`).join("");
     $("avail-sede").innerHTML = selectOpts;
     $("sala-sede").innerHTML = selectOpts;
     $("sedes-tbody").innerHTML = state.sedes.map((s) => `
         <tr>
-            <td>${s.id}</td>
+            <td>${Number(s.id)}</td>
             <td>${escapeHtml(s.nombre)}</td>
             <td>${escapeHtml(s.ciudad)}</td>
             <td>${escapeHtml(s.direccion)}</td>
-            <td>${s.horaApertura.slice(0, 5)} - ${s.horaCierre.slice(0, 5)}</td>
+            <td>${escapeHtml(s.horaApertura.slice(0, 5))} - ${escapeHtml(s.horaCierre.slice(0, 5))}</td>
             <td class="admin-only ${isAdmin() ? "" : "hidden"}">
-                <button class="btn btn-outline btn-sm" onclick="editSede(${s.id})">Editar</button>
-                <button class="btn btn-danger btn-sm" onclick="deleteSede(${s.id})">Eliminar</button>
+                <button type="button" class="btn btn-outline btn-sm" data-action="edit-sede" data-id="${Number(s.id)}">Editar</button>
+                <button type="button" class="btn btn-danger btn-sm" data-action="delete-sede" data-id="${Number(s.id)}">Eliminar</button>
             </td>
         </tr>`).join("");
 }
@@ -159,19 +174,19 @@ async function loadEquipamientos() {
     state.equipamientos = await api("/api/equipamientos");
     $("avail-equip-list").innerHTML = state.equipamientos.map((e) => `
         <label class="checkbox-chip">
-            <input type="checkbox" name="avail-equip" value="${e.id}"> ${escapeHtml(e.nombre)}
+            <input type="checkbox" name="avail-equip" value="${Number(e.id)}"> ${escapeHtml(e.nombre)}
         </label>`).join("");
     $("sala-equip-checkboxes").innerHTML = state.equipamientos.map((e) => `
         <label class="checkbox-chip">
-            <input type="checkbox" name="sala-equip" value="${e.id}"> ${escapeHtml(e.nombre)}
+            <input type="checkbox" name="sala-equip" value="${Number(e.id)}"> ${escapeHtml(e.nombre)}
         </label>`).join("");
     $("equip-tbody").innerHTML = state.equipamientos.map((e) => `
         <tr>
-            <td>${e.id}</td>
+            <td>${Number(e.id)}</td>
             <td>${escapeHtml(e.nombre)}</td>
             <td class="admin-only ${isAdmin() ? "" : "hidden"}">
-                <button class="btn btn-outline btn-sm" onclick="editEquip(${e.id})">Editar</button>
-                <button class="btn btn-danger btn-sm" onclick="deleteEquip(${e.id})">Eliminar</button>
+                <button type="button" class="btn btn-outline btn-sm" data-action="edit-equip" data-id="${Number(e.id)}">Editar</button>
+                <button type="button" class="btn btn-danger btn-sm" data-action="delete-equip" data-id="${Number(e.id)}">Eliminar</button>
             </td>
         </tr>`).join("");
 }
@@ -180,51 +195,51 @@ async function loadServicios() {
     state.servicios = await api("/api/servicios-adicionales");
     $("svc-tbody").innerHTML = state.servicios.map((s) => `
         <tr>
-            <td>${s.id}</td>
+            <td>${Number(s.id)}</td>
             <td>${escapeHtml(s.nombre)}</td>
             <td>$${Number(s.precioUnitario).toFixed(2)}</td>
             <td class="admin-only ${isAdmin() ? "" : "hidden"}">
-                <button class="btn btn-outline btn-sm" onclick="editSvc(${s.id})">Editar</button>
-                <button class="btn btn-danger btn-sm" onclick="deleteSvc(${s.id})">Eliminar</button>
+                <button type="button" class="btn btn-outline btn-sm" data-action="edit-svc" data-id="${Number(s.id)}">Editar</button>
+                <button type="button" class="btn btn-danger btn-sm" data-action="delete-svc" data-id="${Number(s.id)}">Eliminar</button>
             </td>
         </tr>`).join("");
 }
 
 async function loadPlanes() {
     state.planes = await api("/api/planes");
-    $("member-plan").innerHTML = state.planes.map((p) => `<option value="${p.id}">${escapeHtml(p.nombre)} (${p.horasIncluidas}h/mes)</option>`).join("");
+    $("member-plan").innerHTML = state.planes.map((p) => `<option value="${Number(p.id)}">${escapeHtml(p.nombre)} (${Number(p.horasIncluidas)}h/mes)</option>`).join("");
     $("plan-tbody").innerHTML = state.planes.map((p) => `
         <tr>
-            <td>${p.id}</td>
+            <td>${Number(p.id)}</td>
             <td>${escapeHtml(p.nombre)}</td>
-            <td>${p.horasIncluidas} h</td>
-            <td>${(Number(p.descuentoExcedente) * 100).toFixed(0)}% (${p.descuentoExcedente})</td>
-            <td>${p.maxReservasActivas}</td>
+            <td>${Number(p.horasIncluidas)} h</td>
+            <td>${(Number(p.descuentoExcedente) * 100).toFixed(0)}% (${escapeHtml(p.descuentoExcedente)})</td>
+            <td>${Number(p.maxReservasActivas)}</td>
             <td class="admin-only ${isAdmin() ? "" : "hidden"}">
-                <button class="btn btn-outline btn-sm" onclick="editPlan(${p.id})">Editar</button>
-                <button class="btn btn-danger btn-sm" onclick="deletePlan(${p.id})">Eliminar</button>
+                <button type="button" class="btn btn-outline btn-sm" data-action="edit-plan" data-id="${Number(p.id)}">Editar</button>
+                <button type="button" class="btn btn-danger btn-sm" data-action="delete-plan" data-id="${Number(p.id)}">Eliminar</button>
             </td>
         </tr>`).join("");
 }
 
 async function loadSalas() {
     state.salas = await api("/api/salas");
-    const roomOpts = state.salas.map((r) => `<option value="${r.id}">${escapeHtml(r.nombre)} — ${escapeHtml(r.sedeNombre)} (cap ${r.capacidad})</option>`).join("");
+    const roomOpts = state.salas.map((r) => `<option value="${Number(r.id)}">${escapeHtml(r.nombre)} — ${escapeHtml(r.sedeNombre)} (cap ${Number(r.capacidad)})</option>`).join("");
     $("booking-room").innerHTML = roomOpts;
     $("filter-booking-room").innerHTML = `<option value="">Todas</option>` + roomOpts;
     $("salas-tbody").innerHTML = state.salas.map((r) => `
         <tr>
-            <td>${r.id}</td>
+            <td>${Number(r.id)}</td>
             <td>${escapeHtml(r.nombre)}</td>
             <td>${escapeHtml(r.sedeNombre)}</td>
-            <td>${r.tipo}</td>
-            <td>${r.capacidad}</td>
+            <td>${escapeHtml(r.tipo)}</td>
+            <td>${Number(r.capacidad)}</td>
             <td>$${Number(r.tarifaHora).toFixed(2)}</td>
             <td><span class="pill ${r.activa ? "pill-ACTIVE" : "pill-SUSPENDED"}">${r.activa ? "Activa" : "Inactiva"}</span></td>
             <td>${r.equipamientos.map((e) => escapeHtml(e.nombre)).join(", ") || "-"}</td>
             <td class="admin-only ${isAdmin() ? "" : "hidden"}">
-                <button class="btn btn-outline btn-sm" onclick="editSala(${r.id})">Editar</button>
-                <button class="btn btn-danger btn-sm" onclick="deleteSala(${r.id})">Eliminar</button>
+                <button type="button" class="btn btn-outline btn-sm" data-action="edit-sala" data-id="${Number(r.id)}">Editar</button>
+                <button type="button" class="btn btn-danger btn-sm" data-action="delete-sala" data-id="${Number(r.id)}">Eliminar</button>
             </td>
         </tr>`).join("");
 }
@@ -238,25 +253,25 @@ async function loadMiembros() {
     if (estado) params.set("estado", estado);
     const qs = params.toString() ? `?${params}` : "";
     state.miembros = await api(`/api/miembros${qs}`);
-    const memberOpts = state.miembros.map((m) => `<option value="${m.id}">${escapeHtml(m.nombre)} (${m.estado})</option>`).join("");
+    const memberOpts = state.miembros.map((m) => `<option value="${Number(m.id)}">${escapeHtml(m.nombre)} (${escapeHtml(m.estado)})</option>`).join("");
     $("booking-member").innerHTML = memberOpts;
     $("filter-booking-member").innerHTML = `<option value="">Todos</option>` + memberOpts;
 
     $("members-tbody").innerHTML = state.miembros.map((m) => `
         <tr>
-            <td>${m.id}</td>
+            <td>${Number(m.id)}</td>
             <td>${escapeHtml(m.nombre)}</td>
             <td>${escapeHtml(m.documento)}</td>
             <td>${escapeHtml(m.planNombre)}</td>
             <td>${escapeHtml(m.usuario || "(sin cuenta)")}</td>
-            <td><span class="pill pill-${m.estado}">${m.estado}</span></td>
+            <td><span class="pill pill-${escapeHtml(m.estado)}">${escapeHtml(m.estado)}</span></td>
             <td class="row-inline">
-                <button class="btn btn-outline btn-sm" onclick="viewMemberUsage(${m.id})">Consumo</button>
-                <button class="btn btn-outline btn-sm" onclick="editMember(${m.id})">Editar</button>
+                <button type="button" class="btn btn-outline btn-sm" data-action="view-member-usage" data-id="${Number(m.id)}">Consumo</button>
+                <button type="button" class="btn btn-outline btn-sm" data-action="edit-member" data-id="${Number(m.id)}">Editar</button>
                 ${m.estado === "ACTIVE"
-                    ? `<button class="btn btn-warning btn-sm" onclick="toggleMemberStatus(${m.id}, 'suspender')">Suspender</button>`
-                    : `<button class="btn btn-success btn-sm" onclick="toggleMemberStatus(${m.id}, 'activar')">Activar</button>`}
-                ${isStaff() ? `<button class="btn btn-danger btn-sm" onclick="deleteMember(${m.id})">Eliminar</button>` : ""}
+                    ? `<button type="button" class="btn btn-warning btn-sm" data-action="toggle-member-status" data-id="${Number(m.id)}" data-status-action="suspender">Suspender</button>`
+                    : `<button type="button" class="btn btn-success btn-sm" data-action="toggle-member-status" data-id="${Number(m.id)}" data-status-action="activar">Activar</button>`}
+                ${isStaff() ? `<button type="button" class="btn btn-danger btn-sm" data-action="delete-member" data-id="${Number(m.id)}">Eliminar</button>` : ""}
             </td>
         </tr>`).join("");
 }
@@ -267,13 +282,13 @@ function renderUsageCard(targetEl, usage, label) {
     const pct = incl > 0 ? Math.min(100, Math.round((used / incl) * 100)) : (used > 0 ? 100 : 0);
     targetEl.innerHTML = `
         <div class="room-card">
-            <strong>${escapeHtml(label)} — Mes ${usage.mes}</strong>
-            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+            <strong>${escapeHtml(label)} — Mes ${escapeHtml(usage.mes)}</strong>
+            <progress class="usage-progress" max="100" value="${pct}"></progress>
             <div class="row-between">
-                <span>Incluidas: <b>${usage.horasIncluidas} h</b></span>
-                <span>Usadas: <b>${usage.horasUsadas} h</b></span>
-                <span>Restantes: <b>${usage.horasRestantes} h</b></span>
-                <span>Excedentes: <b>${usage.horasExcedentes} h</b></span>
+                <span>Incluidas: <b>${escapeHtml(usage.horasIncluidas)} h</b></span>
+                <span>Usadas: <b>${escapeHtml(usage.horasUsadas)} h</b></span>
+                <span>Restantes: <b>${escapeHtml(usage.horasRestantes)} h</b></span>
+                <span>Excedentes: <b>${escapeHtml(usage.horasExcedentes)} h</b></span>
             </div>
         </div>`;
 }
@@ -286,7 +301,7 @@ async function loadMyUsage() {
     renderUsageCard($("my-usage-body"), usage, state.user.nombreMiembro || state.user.usuario);
 }
 
-window.viewMemberUsage = async function (id) {
+async function viewMemberUsage(id) {
     try {
         const member = state.miembros.find((m) => m.id === id);
         const nombre = member ? member.nombre : "Miembro";
@@ -297,7 +312,7 @@ window.viewMemberUsage = async function (id) {
     } catch (err) {
         showToast(err.message, "error");
     }
-};
+}
 
 // --- Availability & Bookings ---
 async function searchAvailability(e) {
@@ -324,25 +339,25 @@ async function searchAvailability(e) {
                 <div>
                     <div class="row-between">
                         <strong>${escapeHtml(r.nombre)}</strong>
-                        <span class="pill pill-CONFIRMED">${r.tipo}</span>
+                        <span class="pill pill-CONFIRMED">${escapeHtml(r.tipo)}</span>
                     </div>
-                    <p class="muted">${escapeHtml(r.sedeNombre)} · Capacidad: ${r.capacidad} · $${Number(r.tarifaHora).toFixed(2)}/h</p>
+                    <p class="muted">${escapeHtml(r.sedeNombre)} · Capacidad: ${Number(r.capacidad)} · $${Number(r.tarifaHora).toFixed(2)}/h</p>
                     <p class="muted">Equipamiento: ${r.equipamientos.map((e) => escapeHtml(e.nombre)).join(", ") || "Ninguno"}</p>
                 </div>
-                <button class="btn btn-primary btn-sm" onclick="prefillBooking(${r.id})">Reservar esta sala</button>
+                <button type="button" class="btn btn-primary btn-sm" data-action="prefill-booking" data-id="${Number(r.id)}">Reservar esta sala</button>
             </div>`).join("");
     } catch (err) {
         showToast(err.message, "error");
     }
 }
 
-window.prefillBooking = function (roomId) {
+function prefillBooking(roomId) {
     $("booking-room").value = String(roomId);
     $("booking-date").value = $("avail-fecha").value;
     $("booking-start").value = $("avail-inicio").value;
     $("booking-end").value = $("avail-fin").value;
     document.querySelector('[data-tab="reservas"]').click();
-};
+}
 
 function addBookingServiceRow() {
     if (!state.servicios.length) return;
@@ -350,10 +365,10 @@ function addBookingServiceRow() {
     row.className = "row-inline booking-svc-row";
     row.innerHTML = `
         <select class="svc-select">
-            ${state.servicios.map((s) => `<option value="${s.id}">${escapeHtml(s.nombre)} ($${Number(s.precioUnitario).toFixed(2)})</option>`).join("")}
+            ${state.servicios.map((s) => `<option value="${Number(s.id)}">${escapeHtml(s.nombre)} ($${Number(s.precioUnitario).toFixed(2)})</option>`).join("")}
         </select>
-        <input type="number" class="svc-qty" min="1" value="1" style="width:76px">
-        <button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">Quitar</button>
+        <input type="number" class="svc-qty svc-qty-input" min="1" max="1000" value="1">
+        <button type="button" class="btn btn-danger btn-sm" data-action="remove-svc-row">Quitar</button>
     `;
     $("booking-services-rows").appendChild(row);
 }
@@ -377,47 +392,47 @@ async function loadReservas() {
     state.reservas = await api(`/api/reservas${qs}`);
     $("bookings-tbody").innerHTML = state.reservas.map((b) => `
         <tr>
-            <td>${b.id}</td>
+            <td>${Number(b.id)}</td>
             <td>${escapeHtml(b.salaNombre)}</td>
             <td>${escapeHtml(b.miembroNombre)}</td>
-            <td>${b.inicio.replace("T", " ").slice(0, 16)} → ${b.fin.slice(11, 16)}</td>
-            <td><span class="pill pill-${b.estado}">${b.estado}</span></td>
+            <td>${escapeHtml(b.inicio.replace("T", " ").slice(0, 16))} → ${escapeHtml(b.fin.slice(11, 16))}</td>
+            <td><span class="pill pill-${escapeHtml(b.estado)}">${escapeHtml(b.estado)}</span></td>
             <td>$${Number(b.costoTotal).toFixed(2)}</td>
             <td class="row-inline">
-                <button class="btn btn-outline btn-sm" onclick="showBookingDetail(${b.id})">Detalle</button>
-                ${isStaff() && b.estado === "PENDING" ? `<button class="btn btn-success btn-sm" onclick="bookingAction(${b.id}, 'confirmar')">Confirmar</button>` : ""}
-                ${isStaff() && b.estado === "CONFIRMED" ? `<button class="btn btn-primary btn-sm" onclick="bookingAction(${b.id}, 'completar')">Completar</button>` : ""}
-                ${(b.estado === "PENDING" || b.estado === "CONFIRMED") ? `<button class="btn btn-danger btn-sm" onclick="bookingAction(${b.id}, 'cancelar')">Cancelar</button>` : ""}
+                <button type="button" class="btn btn-outline btn-sm" data-action="show-booking-detail" data-id="${Number(b.id)}">Detalle</button>
+                ${isStaff() && b.estado === "PENDING" ? `<button type="button" class="btn btn-success btn-sm" data-action="booking-action" data-id="${Number(b.id)}" data-booking-op="confirmar">Confirmar</button>` : ""}
+                ${isStaff() && b.estado === "CONFIRMED" ? `<button type="button" class="btn btn-primary btn-sm" data-action="booking-action" data-id="${Number(b.id)}" data-booking-op="completar">Completar</button>` : ""}
+                ${(b.estado === "PENDING" || b.estado === "CONFIRMED") ? `<button type="button" class="btn btn-danger btn-sm" data-action="booking-action" data-id="${Number(b.id)}" data-booking-op="cancelar">Cancelar</button>` : ""}
             </td>
         </tr>`).join("");
 }
 
-window.showBookingDetail = async function (id) {
+async function showBookingDetail(id) {
     try {
         const b = await api(`/api/reservas/${id}`);
         $("detail-booking-id").textContent = b.id;
         $("booking-detail-card").classList.remove("hidden");
         const canEditServices = b.estado === "PENDING";
-        const svcOptions = state.servicios.map((s) => `<option value="${s.id}">${escapeHtml(s.nombre)} ($${Number(s.precioUnitario).toFixed(2)})</option>`).join("");
+        const svcOptions = state.servicios.map((s) => `<option value="${Number(s.id)}">${escapeHtml(s.nombre)} ($${Number(s.precioUnitario).toFixed(2)})</option>`).join("");
         $("detail-booking-body").innerHTML = `
-            <p><b>Sala:</b> ${escapeHtml(b.salaNombre)} · <b>Miembro:</b> ${escapeHtml(b.miembroNombre)} · <b>Estado:</b> <span class="pill pill-${b.estado}">${b.estado}</span></p>
-            <p><b>Horario:</b> ${b.inicio.replace("T", " ").slice(0, 16)} a ${b.fin.slice(11, 16)} · <b>Asistentes:</b> ${b.asistentes}</p>
+            <p><b>Sala:</b> ${escapeHtml(b.salaNombre)} · <b>Miembro:</b> ${escapeHtml(b.miembroNombre)} · <b>Estado:</b> <span class="pill pill-${escapeHtml(b.estado)}">${escapeHtml(b.estado)}</span></p>
+            <p><b>Horario:</b> ${escapeHtml(b.inicio.replace("T", " ").slice(0, 16))} a ${escapeHtml(b.fin.slice(11, 16))} · <b>Asistentes:</b> ${Number(b.asistentes)}</p>
             <p><b>Costo sala:</b> $${Number(b.costoSala).toFixed(2)} · <b>Servicios:</b> $${Number(b.costoServicios).toFixed(2)} · <b>Total:</b> $${Number(b.costoTotal).toFixed(2)} · <b>Cargo cancelación:</b> $${Number(b.cargoCancelacion).toFixed(2)}</p>
             <h4>Servicios en la reserva</h4>
             <ul>
                 ${b.servicios.length ? b.servicios.map((item) => `
                     <li>
-                        ${escapeHtml(item.nombre)} × ${item.cantidad} ($${Number(item.precioAplicado).toFixed(2)} c/u)
-                        ${canEditServices ? `<button class="btn btn-danger btn-sm" onclick="removeBookingService(${b.id}, ${item.servicioId})">Quitar</button>` : ""}
+                        ${escapeHtml(item.nombre)} × ${Number(item.cantidad)} ($${Number(item.precioAplicado).toFixed(2)} c/u)
+                        ${canEditServices ? `<button type="button" class="btn btn-danger btn-sm" data-action="remove-booking-service" data-id="${Number(b.id)}" data-service-id="${Number(item.servicioId)}">Quitar</button>` : ""}
                     </li>`).join("") : "<li class='muted'>Sin servicios adicionales</li>"}
             </ul>
             ${canEditServices ? `
-                <form class="form-inline" onsubmit="addBookingService(event, ${b.id})">
+                <form class="form-inline" data-action="add-booking-service-form" data-id="${Number(b.id)}">
                     <label>Agregar servicio
                         <select id="detail-add-svc-id">${svcOptions}</select>
                     </label>
                     <label>Cantidad
-                        <input type="number" id="detail-add-svc-qty" min="1" value="1" style="width:80px">
+                        <input type="number" id="detail-add-svc-qty" class="svc-qty-input" min="1" max="1000" value="1">
                     </label>
                     <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
                 </form>` : ""}
@@ -425,9 +440,9 @@ window.showBookingDetail = async function (id) {
     } catch (err) {
         showToast(err.message, "error");
     }
-};
+}
 
-window.addBookingService = async function (e, bookingId) {
+async function addBookingService(e, bookingId) {
     e.preventDefault();
     try {
         await api(`/api/reservas/${bookingId}/servicios`, {
@@ -443,9 +458,9 @@ window.addBookingService = async function (e, bookingId) {
     } catch (err) {
         showToast(err.message, "error");
     }
-};
+}
 
-window.removeBookingService = async function (bookingId, servicioId) {
+async function removeBookingService(bookingId, servicioId) {
     try {
         await api(`/api/reservas/${bookingId}/servicios/${servicioId}`, { method: "DELETE" });
         showToast("Servicio eliminado de la reserva");
@@ -454,9 +469,10 @@ window.removeBookingService = async function (bookingId, servicioId) {
     } catch (err) {
         showToast(err.message, "error");
     }
-};
+}
 
-window.bookingAction = async function (id, action) {
+async function bookingAction(id, action) {
+    if (!["confirmar", "completar", "cancelar"].includes(action)) return;
     try {
         const res = await api(`/api/reservas/${id}/${action}`, { method: "POST" });
         const feeMsg = action === "cancelar" ? ` (Cargo cancelación: $${Number(res.cargoCancelacion).toFixed(2)})` : "";
@@ -469,10 +485,10 @@ window.bookingAction = async function (id, action) {
     } catch (err) {
         showToast(err.message, "error");
     }
-};
+}
 
 // --- CRUD Helpers for Members & Catalogs ---
-window.editMember = function (id) {
+function editMember(id) {
     const m = state.miembros.find((x) => x.id === id);
     if (!m) return;
     $("member-edit-id").value = m.id;
@@ -485,7 +501,7 @@ window.editMember = function (id) {
     $("member-username").required = false;
     $("member-password").required = false;
     $("member-cancel-edit").classList.remove("hidden");
-};
+}
 
 function resetMemberForm() {
     $("member-form").reset();
@@ -497,7 +513,8 @@ function resetMemberForm() {
     $("member-cancel-edit").classList.add("hidden");
 }
 
-window.toggleMemberStatus = async function (id, action) {
+async function toggleMemberStatus(id, action) {
+    if (action !== "suspender" && action !== "activar") return;
     try {
         await api(`/api/miembros/${id}/${action}`, { method: "PATCH" });
         showToast(`Miembro #${id} actualizado`);
@@ -505,9 +522,9 @@ window.toggleMemberStatus = async function (id, action) {
     } catch (err) {
         showToast(err.message, "error");
     }
-};
+}
 
-window.deleteMember = async function (id) {
+async function deleteMember(id) {
     try {
         await api(`/api/miembros/${id}`, { method: "DELETE" });
         showToast(`Miembro #${id} eliminado`);
@@ -515,9 +532,9 @@ window.deleteMember = async function (id) {
     } catch (err) {
         showToast(err.message, "error");
     }
-};
+}
 
-window.editSede = function (id) {
+function editSede(id) {
     const s = state.sedes.find((x) => x.id === id);
     if (!s) return;
     $("sede-edit-id").value = s.id;
@@ -528,16 +545,16 @@ window.editSede = function (id) {
     $("sede-apertura").value = s.horaApertura.slice(0, 5);
     $("sede-cierre").value = s.horaCierre.slice(0, 5);
     $("sede-cancel-edit").classList.remove("hidden");
-};
-window.deleteSede = async function (id) {
+}
+async function deleteSede(id) {
     try {
         await api(`/api/sedes/${id}`, { method: "DELETE" });
         showToast("Sede eliminada");
         await loadSedes();
     } catch (err) { showToast(err.message, "error"); }
-};
+}
 
-window.editSala = function (id) {
+function editSala(id) {
     const r = state.salas.find((x) => x.id === id);
     if (!r) return;
     $("sala-edit-id").value = r.id;
@@ -553,32 +570,32 @@ window.editSala = function (id) {
         cb.checked = assigned.has(cb.value);
     });
     $("sala-cancel-edit").classList.remove("hidden");
-};
-window.deleteSala = async function (id) {
+}
+async function deleteSala(id) {
     try {
         await api(`/api/salas/${id}`, { method: "DELETE" });
         showToast("Sala eliminada");
         await loadSalas();
     } catch (err) { showToast(err.message, "error"); }
-};
+}
 
-window.editEquip = function (id) {
+function editEquip(id) {
     const e = state.equipamientos.find((x) => x.id === id);
     if (!e) return;
     $("equip-edit-id").value = e.id;
     $("equip-form-title").textContent = `Editar equipamiento #${e.id}`;
     $("equip-nombre").value = e.nombre;
     $("equip-cancel-edit").classList.remove("hidden");
-};
-window.deleteEquip = async function (id) {
+}
+async function deleteEquip(id) {
     try {
         await api(`/api/equipamientos/${id}`, { method: "DELETE" });
         showToast("Equipamiento eliminado");
         await loadEquipamientos();
     } catch (err) { showToast(err.message, "error"); }
-};
+}
 
-window.editSvc = function (id) {
+function editSvc(id) {
     const s = state.servicios.find((x) => x.id === id);
     if (!s) return;
     $("svc-edit-id").value = s.id;
@@ -586,16 +603,16 @@ window.editSvc = function (id) {
     $("svc-nombre").value = s.nombre;
     $("svc-precio").value = s.precioUnitario;
     $("svc-cancel-edit").classList.remove("hidden");
-};
-window.deleteSvc = async function (id) {
+}
+async function deleteSvc(id) {
     try {
         await api(`/api/servicios-adicionales/${id}`, { method: "DELETE" });
         showToast("Servicio eliminado");
         await loadServicios();
     } catch (err) { showToast(err.message, "error"); }
-};
+}
 
-window.editPlan = function (id) {
+function editPlan(id) {
     const p = state.planes.find((x) => x.id === id);
     if (!p) return;
     $("plan-edit-id").value = p.id;
@@ -605,14 +622,14 @@ window.editPlan = function (id) {
     $("plan-descuento").value = p.descuentoExcedente;
     $("plan-max").value = p.maxReservasActivas;
     $("plan-cancel-edit").classList.remove("hidden");
-};
-window.deletePlan = async function (id) {
+}
+async function deletePlan(id) {
     try {
         await api(`/api/planes/${id}`, { method: "DELETE" });
         showToast("Plan eliminado");
         await loadPlanes();
     } catch (err) { showToast(err.message, "error"); }
-};
+}
 
 function escapeHtml(str) {
     if (str == null) return "";
@@ -650,7 +667,42 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     });
 
-    $("logout-btn").addEventListener("click", logout);
+    $("logout-btn").addEventListener("click", performLogout);
+
+    document.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-action]");
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = Number(btn.dataset.id);
+        switch (action) {
+            case "edit-sede": editSede(id); break;
+            case "delete-sede": deleteSede(id); break;
+            case "edit-equip": editEquip(id); break;
+            case "delete-equip": deleteEquip(id); break;
+            case "edit-svc": editSvc(id); break;
+            case "delete-svc": deleteSvc(id); break;
+            case "edit-plan": editPlan(id); break;
+            case "delete-plan": deletePlan(id); break;
+            case "edit-sala": editSala(id); break;
+            case "delete-sala": deleteSala(id); break;
+            case "view-member-usage": viewMemberUsage(id); break;
+            case "edit-member": editMember(id); break;
+            case "toggle-member-status": toggleMemberStatus(id, btn.dataset.statusAction); break;
+            case "delete-member": deleteMember(id); break;
+            case "prefill-booking": prefillBooking(id); break;
+            case "remove-svc-row": btn.closest(".booking-svc-row")?.remove(); break;
+            case "show-booking-detail": showBookingDetail(id); break;
+            case "booking-action": bookingAction(id, btn.dataset.bookingOp); break;
+            case "remove-booking-service": removeBookingService(id, Number(btn.dataset.serviceId)); break;
+            default: break;
+        }
+    });
+
+    document.addEventListener("submit", (e) => {
+        const form = e.target.closest("form[data-action='add-booking-service-form']");
+        if (!form) return;
+        addBookingService(e, Number(form.dataset.id));
+    });
 
     document.querySelectorAll("#main-tabs .tab").forEach((tab) => {
         tab.addEventListener("click", () => {
