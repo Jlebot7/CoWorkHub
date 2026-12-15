@@ -68,9 +68,10 @@ public class EquipamientoServiceImpl implements EquipamientoService {
     }
 
     private void assertUnique(String nombre, Long id) {
+        String normalized = nombre.trim();
         boolean exists = id == null
-                ? equipment.existsByNameIgnoreCase(nombre)
-                : equipment.existsByNameIgnoreCaseAndIdNot(nombre, id);
+                ? equipment.existsByNameIgnoreCase(normalized)
+                : equipment.existsByNameIgnoreCaseAndIdNot(normalized, id);
         if (exists) {
             throw new BusinessRuleException("RN-11", "Ya existe un equipamiento con ese nombre");
         }
