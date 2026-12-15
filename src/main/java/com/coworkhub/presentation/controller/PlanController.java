@@ -33,12 +33,14 @@ public class PlanController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','RECEPTIONIST','MEMBER')")
     @Operation(summary = "Listar todos los planes de membresía")
     public ResponseEntity<List<PlanResponse>> listar() {
         return ResponseEntity.ok(planService.listar());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','RECEPTIONIST','MEMBER')")
     @Operation(summary = "Obtener un plan de membresía por id")
     public ResponseEntity<PlanResponse> obtener(@PathVariable Long id) {
         return ResponseEntity.ok(planService.obtener(id));
