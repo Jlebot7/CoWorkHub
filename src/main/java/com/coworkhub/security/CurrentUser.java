@@ -6,6 +6,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
+import java.util.Optional;
+
 @Component
 public class CurrentUser {
 
@@ -20,12 +22,13 @@ public class CurrentUser {
             return null;
         }
         if (authentication.getPrincipal() instanceof Jwt jwt) {
-            return Role.valueOf(jwt.getClaimAsString("role"));
+            return parseRole(jwt.getClaimAsString("role"));
         }
         return authentication.getAuthorities().stream()
                 .map(granted -> granted.getAuthority().replace("ROLE_", ""))
+                .map(CurrentUser::parseRole)
+                .filter(java.util.Objects::nonNull)
                 .findFirst()
-                .map(Role::valueOf)
                 .orElse(null);
     }
 
@@ -38,6 +41,25 @@ public class CurrentUser {
             }
         }
         return null;
+    }
+
+    public Optional<Jwt> jwt() {
+        Authentication authentication = authentication();
+        if (authentication != null && authentication.getPrincipal() instanceof Jwt jwt) {
+            return Optional.of(jwt);
+        }
+        return Optional.empty();
+    }
+
+    private static Role parseRole(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return Role.valueOf(value);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 
     private Authentication authentication() {
