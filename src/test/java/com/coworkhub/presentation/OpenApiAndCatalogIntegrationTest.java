@@ -82,6 +82,7 @@ class OpenApiAndCatalogIntegrationTest {
                 .andExpect(content().string(containsString("/auth/login")))
                 .andExpect(content().string(containsString("/api/sedes")))
                 .andExpect(content().string(containsString("/api/reservas")))
+                .andExpect(content().string(containsString("/api/reservas/{id}/confirmar")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         if ("true".equals(System.getProperty("exportOpenApi"))) {
@@ -135,6 +136,7 @@ class OpenApiAndCatalogIntegrationTest {
 
         mockMvc.perform(delete("/api/planes/" + planId)
                         .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(content().string(""));
     }
 }
