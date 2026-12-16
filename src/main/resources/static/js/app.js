@@ -256,7 +256,7 @@ async function loadMiembros() {
                 ${m.estado === "ACTIVE"
                     ? `<button class="btn btn-warning btn-sm" onclick="toggleMemberStatus(${m.id}, 'suspender')">Suspender</button>`
                     : `<button class="btn btn-success btn-sm" onclick="toggleMemberStatus(${m.id}, 'activar')">Activar</button>`}
-                ${isAdmin() ? `<button class="btn btn-danger btn-sm" onclick="deleteMember(${m.id})">Eliminar</button>` : ""}
+                ${isStaff() ? `<button class="btn btn-danger btn-sm" onclick="deleteMember(${m.id})">Eliminar</button>` : ""}
             </td>
         </tr>`).join("");
 }
@@ -456,7 +456,7 @@ window.removeBookingService = async function (bookingId, servicioId) {
 
 window.bookingAction = async function (id, action) {
     try {
-        const res = await api(`/api/reservas/${id}/${action}`, { method: "PATCH" });
+        const res = await api(`/api/reservas/${id}/${action}`, { method: "POST" });
         const feeMsg = action === "cancelar" ? ` (Cargo cancelación: $${Number(res.cargoCancelacion).toFixed(2)})` : "";
         showToast(`Reserva #${id} actualizada a ${res.estado}${feeMsg}`);
         await loadReservas();
