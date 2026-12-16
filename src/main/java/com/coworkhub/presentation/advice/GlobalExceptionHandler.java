@@ -51,7 +51,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorResponse> handleNoResource(NoResourceFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ErrorResponse.of("Recurso no encontrado: " + ex.getResourcePath(), "NOT_FOUND"));
+                .body(ErrorResponse.of("Recurso no encontrado", "NOT_FOUND"));
     }
 
     @ExceptionHandler(ForbiddenException.class)
@@ -66,10 +66,16 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of("No tiene permiso para esta operación", "RN-13"));
     }
 
-    @ExceptionHandler({BadCredentialsException.class, AuthenticationException.class})
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ErrorResponse> handleBadCredentials(BadCredentialsException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ErrorResponse.of("Usuario o contraseña inválidos", "AUTH"));
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(ErrorResponse.of(ex.getMessage(), "AUTH"));
+                .body(ErrorResponse.of("Autenticación fallida", "AUTH"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -102,13 +108,13 @@ public class GlobalExceptionHandler {
             MissingServletRequestParameterException.class
     })
     public ResponseEntity<ErrorResponse> handleBadRequest(Exception ex) {
-        return ResponseEntity.badRequest().body(ErrorResponse.of("Solicitud inválida: " + ex.getMessage(), "VALIDATION"));
+        return ResponseEntity.badRequest().body(ErrorResponse.of("Solicitud inválida", "VALIDATION"));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
-                .body(ErrorResponse.of("Método HTTP no soportado: " + ex.getMethod(), "METHOD_NOT_ALLOWED"));
+                .body(ErrorResponse.of("Método HTTP no soportado", "METHOD_NOT_ALLOWED"));
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
