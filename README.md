@@ -141,6 +141,16 @@ Todas las violaciones de reglas de negocio responden `409 Conflict` con el códi
 
 ---
 
+## Seguridad
+
+La aplicación aplica autenticación JWT (HS256), contraseñas con BCrypt, autorización por rol y propiedad, validación de entrada con Bean Validation, consultas JPA parametrizadas y escape de salida en el frontend. Las respuestas de error no exponen detalles internos y se añadieron cabeceras defensivas (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy` y CSP parcial).
+
+La auditoría OWASP Top 10, las pruebas con payloads de inyección y los riesgos residuales para producción están documentados en [`docs/seguridad-owasp.md`](docs/seguridad-owasp.md).
+
+> Para producción: definir `COWORKHUB_JWT_SECRET`, usar HTTPS, sustituir las credenciales de demostración, desactivar `ddl-auto=create`/`import.sql`, restringir Swagger/actuator y añadir rate limiting.
+
+---
+
 ## Pruebas y evidencias de funcionamiento
 
 ### Pruebas automatizadas
