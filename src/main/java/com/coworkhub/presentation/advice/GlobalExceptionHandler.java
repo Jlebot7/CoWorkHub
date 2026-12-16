@@ -5,9 +5,10 @@ import com.coworkhub.business.exception.BusinessRuleException;
 import com.coworkhub.business.exception.ForbiddenException;
 import com.coworkhub.business.exception.NotFoundException;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -24,20 +25,21 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private static final Set<String> CONFLICT_CODES = Set.of("RN-01", "RN-11", "RN-12");
-
     @ExceptionHandler(BusinessRuleException.class)
     public ResponseEntity<ErrorResponse> handleBusinessRule(BusinessRuleException ex) {
-        HttpStatusCode status = CONFLICT_CODES.contains(ex.getCodigo())
-                ? HttpStatus.CONFLICT
-                : HttpStatusCode.valueOf(422);
-        return ResponseEntity.status(status).body(ErrorResponse.of(ex.getMessage(), ex.getCodigo()));
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of(ex.getMessage(), ex.getCodigo()));
+    }
+
+    @ExceptionHandler({PessimisticLockingFailureException.class, CannotAcquireLockException.class})
+    public ResponseEntity<ErrorResponse> handleLockConflict(Exception ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of("La sala ya está reservada en ese horario", "RN-01"));
     }
 
     @ExceptionHandler(NotFoundException.class)
