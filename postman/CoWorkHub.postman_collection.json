@@ -1,408 +1,871 @@
 {
   "info": {
-    "name": "CoWorkHub API - Escenarios de Aceptación",
-    "description": "Colección Postman con los 14 escenarios de aceptación para CoWorkHub (Spring Boot + JWT + MySQL).",
+    "_postman_id": "b1f0e4c2-7a5d-4e8a-9c1f-coworkhub14",
+    "name": "CoWorkHub - 14 escenarios de aceptación",
+    "description": "Colección de aceptación basada en la Tabla 16 de TASK.pdf.\n\nAntes de ejecutar:\n1. Cree la base MySQL y arranque la aplicación con el reloj de demostración (app.reloj.modo=demo, app.reloj.hora-demo=08:00).\n2. Ejecute la colección completa de arriba hacia abajo en Postman 10 o superior. La carpeta 00 obtiene los tokens y las fechas; las carpetas 01 a 14 corresponden a los 14 escenarios.\n3. Use una base recién inicializada con import.sql. Si repite la ejecución, vuelva a crear la base para evitar conflictos de unicidad.\n\nEl escenario 13 envía dos POST simultáneos con pm.sendRequest y comprueba que una respuesta sea 201 y la otra 409.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080" },
-    { "key": "adminToken", "value": "" },
-    { "key": "recepToken", "value": "" },
-    { "key": "anaToken", "value": "" },
-    { "key": "carlosToken", "value": "" },
-    { "key": "newReservaId", "value": "" },
-    { "key": "newSedeId", "value": "" },
-    { "key": "newMemberId", "value": "" }
-  ],
   "event": [
     {
       "listen": "prerequest",
       "script": {
         "type": "text/javascript",
         "exec": [
-          "const now = new Date();",
-          "const pad = n => String(n).padStart(2, '0');",
-          "const fmt = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;",
-          "pm.collectionVariables.set('hoy', fmt(now));",
-          "const tom = new Date(now); tom.setDate(tom.getDate() + 1);",
-          "pm.collectionVariables.set('manana', fmt(tom));",
-          "const day2 = new Date(now); day2.setDate(day2.getDate() + 2);",
-          "pm.collectionVariables.set('pasadoManana', fmt(day2));",
-          "pm.collectionVariables.set('mesActual', fmt(now).slice(0, 7));"
+          "const bogotaDate = (offsetDays) => {",
+          "    const date = new Date(Date.now() + offsetDays * 86400000 - 5 * 3600000);",
+          "    const year = date.getUTCFullYear();",
+          "    const month = String(date.getUTCMonth() + 1).padStart(2, '0');",
+          "    const day = String(date.getUTCDate()).padStart(2, '0');",
+          "    return `${year}-${month}-${day}`;",
+          "};",
+          "pm.collectionVariables.set('today', bogotaDate(0));",
+          "pm.collectionVariables.set('tomorrow', bogotaDate(1));",
+          "pm.collectionVariables.set('dayAfterTomorrow', bogotaDate(2));",
+          "pm.collectionVariables.set('day3', bogotaDate(3));",
+          "pm.collectionVariables.set('demoMonth', bogotaDate(0).slice(0, 7));",
+          "if (!pm.collectionVariables.get('runSuffix')) {",
+          "    pm.collectionVariables.set('runSuffix', String(Date.now()).slice(-6));",
+          "}"
         ]
       }
     }
   ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "today", "value": "" },
+    { "key": "tomorrow", "value": "" },
+    { "key": "dayAfterTomorrow", "value": "" },
+    { "key": "day3", "value": "" },
+    { "key": "demoMonth", "value": "" },
+    { "key": "runSuffix", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "recepToken", "value": "" },
+    { "key": "anaToken", "value": "" },
+    { "key": "carlosToken", "value": "" },
+    { "key": "anaMemberId", "value": "" },
+    { "key": "carlosMemberId", "value": "" },
+    { "key": "anaBookingId", "value": "" },
+    { "key": "carlosBookingId", "value": "" },
+    { "key": "cancelMemberId", "value": "" },
+    { "key": "cancel30BookingId", "value": "" },
+    { "key": "cancel5BookingId", "value": "" },
+    { "key": "cancel1BookingId", "value": "" },
+    { "key": "concurrentResults", "value": "" }
+  ],
   "item": [
     {
-      "name": "01 - Autenticación y Plataforma",
+      "name": "00 - Preparación (tokens y fechas)",
+      "description": "Obtiene los tokens de los cuatro usuarios de import.sql y verifica la plataforma. No es uno de los 14 escenarios de aceptación.",
       "item": [
         {
           "name": "Login ADMIN",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('adminToken', pm.response.json().token);"] } }],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runSuffix', String(Date.now()).slice(-6));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"usuario\":\"admin\",\"contrasena\":\"admin123\"}" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\":\"admin\",\"contrasena\":\"admin123\"}"
+            },
             "url": "{{baseUrl}}/auth/login"
           }
         },
         {
           "name": "Login RECEPTIONIST",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('recepToken', pm.response.json().token);"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('recepToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"usuario\":\"recepcion\",\"contrasena\":\"recep123\"}" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\":\"recepcion\",\"contrasena\":\"recep123\"}"
+            },
             "url": "{{baseUrl}}/auth/login"
           }
         },
         {
-          "name": "Login MEMBER (ana)",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('anaToken', pm.response.json().token);"] } }],
+          "name": "Login MEMBER ana",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('anaToken', body.token);",
+                  "pm.collectionVariables.set('anaMemberId', body.miembroId);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"usuario\":\"ana\",\"contrasena\":\"ana123\"}" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\":\"ana\",\"contrasena\":\"ana123\"}"
+            },
             "url": "{{baseUrl}}/auth/login"
           }
         },
         {
-          "name": "Login MEMBER (carlos)",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('carlosToken', pm.response.json().token);"] } }],
+          "name": "Login MEMBER carlos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('carlosToken', body.token);",
+                  "pm.collectionVariables.set('carlosMemberId', body.miembroId);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"usuario\":\"carlos\",\"contrasena\":\"carlos123\"}" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\":\"carlos\",\"contrasena\":\"carlos123\"}"
+            },
             "url": "{{baseUrl}}/auth/login"
           }
         },
         {
-          "name": "Perfil autenticado",
+          "name": "Perfil autenticado (ana)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Rol MEMBER', () => pm.expect(pm.response.json().rol).to.eql('MEMBER'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }],
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{anaToken}}" }
+            ],
             "url": "{{baseUrl}}/auth/perfil"
           }
         },
         {
-          "name": "Actuator Health e Info",
-          "request": { "method": "GET", "url": "{{baseUrl}}/actuator/info" }
+          "name": "Actuator Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Estado UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/actuator/health"
+          }
         }
       ]
     },
     {
-      "name": "02 - Catálogos (RF-01)",
+      "name": "01 - Reserva libre con 2 servicios (201 y costo calculado)",
+      "description": "Escenario 1: reservar una sala libre con 2 servicios. Ana está dentro de sus horas incluidas, por lo que el costo de sala es 0 y solo paga los servicios.",
       "item": [
         {
-          "name": "Listar Sedes",
-          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }], "url": "{{baseUrl}}/api/sedes" }
-        },
-        {
-          "name": "Crear Sede (ADMIN)",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('newSedeId', pm.response.json().id);"] } }],
+          "name": "Crear reserva con 2 servicios",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Estado PENDING', () => pm.expect(body.estado).to.eql('PENDING'));",
+                  "pm.test('Costo de sala 0.00', () => pm.expect(Number(body.costoSala)).to.eql(0));",
+                  "pm.test('Costo de servicios 30.00', () => pm.expect(Number(body.costoServicios)).to.eql(30));",
+                  "pm.test('Costo total 30.00', () => pm.expect(Number(body.costoTotal)).to.eql(30));",
+                  "pm.test('Dos servicios registrados', () => pm.expect(body.servicios).to.have.lengthOf(2));",
+                  "pm.collectionVariables.set('anaBookingId', body.id);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"nombre\":\"Sede Occidente\",\"ciudad\":\"Bogotá\",\"direccion\":\"Av El Dorado # 68-10\",\"horaApertura\":\"07:00\",\"horaCierre\":\"20:00\"}" },
-            "url": "{{baseUrl}}/api/sedes"
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{anaToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"salaId\":2,\"inicio\":\"{{tomorrow}}T09:00:00\",\"fin\":\"{{tomorrow}}T10:00:00\",\"asistentes\":2,\"servicios\":[{\"servicioId\":1,\"cantidad\":1},{\"servicioId\":2,\"cantidad\":1}]}"
+            },
+            "url": "{{baseUrl}}/api/reservas"
           }
-        },
-        {
-          "name": "Actualizar Sede (ADMIN)",
-          "request": {
-            "method": "PUT",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"nombre\":\"Sede Occidente Plus\",\"ciudad\":\"Bogotá\",\"direccion\":\"Av El Dorado # 68-12\",\"horaApertura\":\"07:00\",\"horaCierre\":\"21:00\"}" },
-            "url": "{{baseUrl}}/api/sedes/{{newSedeId}}"
-          }
-        },
-        {
-          "name": "Eliminar Sede creada (ADMIN)",
-          "request": {
-            "method": "DELETE",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
-            "url": "{{baseUrl}}/api/sedes/{{newSedeId}}"
-          }
-        },
-        {
-          "name": "Listar Salas, Equipamientos, Servicios y Planes",
-          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }], "url": "{{baseUrl}}/api/salas" }
         }
       ]
     },
     {
-      "name": "03 - Gestión de Miembros",
+      "name": "02 - Reserva que se cruza con otra (409 RN-01)",
+      "description": "Escenario 2: Carlos intenta reservar la misma sala de 09:30 a 10:30, cruzando la reserva de Ana de 09:00 a 10:00.",
       "item": [
         {
-          "name": "Registrar Miembro + Cuenta (RECEPTIONIST)",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('newMemberId', pm.response.json().id);"] } }],
+          "name": "Intentar reserva solapada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Código RN-01', () => pm.expect(pm.response.json().codigo).to.eql('RN-01'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"documento\":\"1099887766\",\"nombre\":\"Sofía Vargas\",\"email\":\"sofia.vargas@coworkhub.com\",\"planId\":2,\"usuario\":\"sofia\",\"contrasena\":\"sofia123\"}" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{carlosToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"salaId\":2,\"inicio\":\"{{tomorrow}}T09:30:00\",\"fin\":\"{{tomorrow}}T10:30:00\",\"asistentes\":2}"
+            },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Reserva contigua (201)",
+      "description": "Escenario 3: Carlos reserva de 10:00 a 11:00, justo cuando termina la reserva de Ana. Los extremos que coinciden no se consideran solapamiento.",
+      "item": [
+        {
+          "name": "Crear reserva contigua",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Estado PENDING', () => pm.expect(body.estado).to.eql('PENDING'));",
+                  "pm.collectionVariables.set('carlosBookingId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{carlosToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"salaId\":2,\"inicio\":\"{{tomorrow}}T10:00:00\",\"fin\":\"{{tomorrow}}T11:00:00\",\"asistentes\":2}"
+            },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - 45 minutos o fuera de horario (409)",
+      "description": "Escenario 4: una reserva de 45 minutos y otra que empieza antes de la apertura de la sede. Ambas violan reglas de negocio y responden 409 (RN-02 y RN-03).",
+      "item": [
+        {
+          "name": "Duración de 45 minutos (RN-02)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Código RN-02', () => pm.expect(pm.response.json().codigo).to.eql('RN-02'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{recepToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"miembroId\":4,\"salaId\":6,\"inicio\":\"{{tomorrow}}T10:00:00\",\"fin\":\"{{tomorrow}}T10:45:00\",\"asistentes\":2}"
+            },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        },
+        {
+          "name": "Fuera del horario de la sede (RN-03)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Código RN-03', () => pm.expect(pm.response.json().codigo).to.eql('RN-03'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{recepToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"miembroId\":4,\"salaId\":6,\"inicio\":\"{{tomorrow}}T06:00:00\",\"fin\":\"{{tomorrow}}T08:00:00\",\"asistentes\":2}"
+            },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Cancelar con 30 h de anticipación (200, cargo 0)",
+      "description": "Escenario 5: se crea un miembro nuevo con plan Básico para que el cálculo sea determinista. La reserva empieza 30 h después de la hora de demostración (08:00), por lo que el cargo es 0.",
+      "item": [
+        {
+          "name": "Registrar miembro para cancelaciones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Miembro ACTIVE', () => pm.expect(body.estado).to.eql('ACTIVE'));",
+                  "pm.collectionVariables.set('cancelMemberId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{recepToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"documento\":\"99{{runSuffix}}\",\"nombre\":\"Miembro Cancelaciones\",\"email\":\"cancel{{runSuffix}}@coworkhub.com\",\"planId\":1,\"usuario\":\"cancel{{runSuffix}}\",\"contrasena\":\"cancel123\"}"
+            },
             "url": "{{baseUrl}}/api/miembros"
           }
         },
         {
-          "name": "Suspender Miembro",
+          "name": "Crear reserva a 30 h",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Costo de sala 0.00', () => pm.expect(Number(body.costoSala)).to.eql(0));",
+                  "pm.collectionVariables.set('cancel30BookingId', body.id);"
+                ]
+              }
+            }
+          ],
           "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }],
-            "url": "{{baseUrl}}/api/miembros/{{newMemberId}}/suspender"
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{recepToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"miembroId\":{{cancelMemberId}},\"salaId\":6,\"inicio\":\"{{tomorrow}}T14:00:00\",\"fin\":\"{{tomorrow}}T15:00:00\",\"asistentes\":2}"
+            },
+            "url": "{{baseUrl}}/api/reservas"
           }
         },
         {
-          "name": "Activar Miembro",
+          "name": "Cancelar a 30 h",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Estado CANCELLED', () => pm.expect(body.estado).to.eql('CANCELLED'));",
+                  "pm.test('Cargo de cancelación 0.00', () => pm.expect(Number(body.cargoCancelacion)).to.eql(0));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }],
-            "url": "{{baseUrl}}/api/miembros/{{newMemberId}}/activar"
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{recepToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/reservas/{{cancel30BookingId}}/cancelar"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Cancelar con 5 h de anticipación (200, cargo 50%)",
+      "description": "Escenario 6: reserva de 6 h para el nuevo miembro (5 h incluidas + 1 h excedente). La sala cuesta 30.00 y la cancelación con 5 h de anticipación cobra el 50% = 15.00.",
+      "item": [
+        {
+          "name": "Crear reserva a 5 h",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Costo de sala 30.00 (1 h excedente)', () => pm.expect(Number(body.costoSala)).to.eql(30));",
+                  "pm.collectionVariables.set('cancel5BookingId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{recepToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"miembroId\":{{cancelMemberId}},\"salaId\":6,\"inicio\":\"{{today}}T13:00:00\",\"fin\":\"{{today}}T19:00:00\",\"asistentes\":2}"
+            },
+            "url": "{{baseUrl}}/api/reservas"
           }
         },
         {
-          "name": "Consultar Consumo Mensual",
+          "name": "Cancelar a 5 h",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Estado CANCELLED', () => pm.expect(body.estado).to.eql('CANCELLED'));",
+                  "pm.test('Cargo de cancelación 15.00 (50%)', () => pm.expect(Number(body.cargoCancelacion)).to.eql(15));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{recepToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/reservas/{{cancel5BookingId}}/cancelar"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Cancelar con 1 h de anticipación (409)",
+      "description": "Escenario 7: la reserva empieza una hora después de la hora de demostración. La cancelación exige al menos 2 h, por lo que responde 409 (RN-08).",
+      "item": [
+        {
+          "name": "Crear reserva a 1 h",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('cancel1BookingId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{recepToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"miembroId\":{{cancelMemberId}},\"salaId\":6,\"inicio\":\"{{today}}T09:00:00\",\"fin\":\"{{today}}T10:00:00\",\"asistentes\":2}"
+            },
+            "url": "{{baseUrl}}/api/reservas"
+          }
+        },
+        {
+          "name": "Intentar cancelar a 1 h",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Código RN-08', () => pm.expect(pm.response.json().codigo).to.eql('RN-08'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{recepToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/reservas/{{cancel1BookingId}}/cancelar"
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Confirmar una reserva cancelada (409)",
+      "description": "Escenario 8: se intenta confirmar la reserva cancelada en el escenario 6. La transición CANCELLED -> CONFIRMED no es válida (RN-09).",
+      "item": [
+        {
+          "name": "Confirmar reserva cancelada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Código RN-09', () => pm.expect(pm.response.json().codigo).to.eql('RN-09'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{recepToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/reservas/{{cancel5BookingId}}/confirmar"
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Un miembro consulta la reserva de otro (403)",
+      "description": "Escenario 9: Ana intenta consultar la reserva de Carlos creada en el escenario 3. El ownership responde 403 (RN-13).",
+      "item": [
+        {
+          "name": "Ana consulta la reserva de Carlos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));",
+                  "pm.test('Código RN-13', () => pm.expect(pm.response.json().codigo).to.eql('RN-13'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }],
-            "url": "{{baseUrl}}/api/miembros/1/consumo?mes={{mesActual}}"
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{anaToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/reservas/{{carlosBookingId}}"
           }
         }
       ]
     },
     {
-      "name": "04 - Disponibilidad",
+      "name": "10 - Endpoint protegido sin token o con token alterado (401)",
+      "description": "Escenario 10: se llama a /api/reservas sin cabecera Authorization y con un token alterado. Ambos casos responden 401 (AUTH).",
       "item": [
         {
-          "name": "Buscar salas libres por sede, fecha, horario y equipamiento",
+          "name": "Sin token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.test('Código AUTH', () => pm.expect(pm.response.json().codigo).to.eql('AUTH'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }],
-            "url": "{{baseUrl}}/api/disponibilidad?sedeId=1&fecha={{manana}}&horaInicio=10:00&horaFin=12:00&capacidadMinima=4&equipamientoIds=1"
-          }
-        }
-      ]
-    },
-    {
-      "name": "05 - Creación de Reserva Válida",
-      "item": [
-        {
-          "name": "Crear reserva para Ana (MEMBER)",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('newReservaId', pm.response.json().id);"] } }],
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"salaId\":1,\"inicio\":\"{{manana}}T10:00:00\",\"fin\":\"{{manana}}T12:00:00\",\"asistentes\":4,\"servicios\":[{\"servicioId\":1,\"cantidad\":2}]}" },
-            "url": "{{baseUrl}}/api/reservas"
-          }
-        }
-      ]
-    },
-    {
-      "name": "06 - RN-01 Reserva Solapada (409)",
-      "item": [
-        {
-          "name": "Intentar reservar sala 1 en horario solapado -> RN-01",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 Conflict RN-01', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().codigo).to.eql('RN-01'); });"] } }],
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"miembroId\":4,\"salaId\":1,\"inicio\":\"{{manana}}T11:00:00\",\"fin\":\"{{manana}}T13:00:00\",\"asistentes\":2}" },
-            "url": "{{baseUrl}}/api/reservas"
-          }
-        }
-      ]
-    },
-    {
-      "name": "07 - RN-02 y RN-03 Duración y Horario (422)",
-      "item": [
-        {
-          "name": "Duración inválida (minuto 15) -> RN-02",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-02', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-02'); });"] } }],
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"salaId\":1,\"inicio\":\"{{pasadoManana}}T10:15:00\",\"fin\":\"{{pasadoManana}}T11:15:00\",\"asistentes\":2}" },
             "url": "{{baseUrl}}/api/reservas"
           }
         },
         {
-          "name": "Fuera de horario de sede -> RN-03",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-03', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-03'); });"] } }],
+          "name": "Token alterado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.test('Código AUTH', () => pm.expect(pm.response.json().codigo).to.eql('AUTH'));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"salaId\":1,\"inicio\":\"{{pasadoManana}}T06:00:00\",\"fin\":\"{{pasadoManana}}T08:00:00\",\"asistentes\":2}" },
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{anaToken}}alterado" }
+            ],
             "url": "{{baseUrl}}/api/reservas"
           }
         }
       ]
     },
     {
-      "name": "08 - RN-04 Sala Inactiva o Capacidad (422)",
+      "name": "11 - Eliminar una sala con reservas futuras (409)",
+      "description": "Escenario 11: la sala 2 tiene reservas futuras creadas en los escenarios 1 y 3. El borrado responde 409 (RN-12).",
       "item": [
         {
-          "name": "Sala inactiva (id 4) -> RN-04",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-04', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-04'); });"] } }],
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"salaId\":4,\"inicio\":\"{{pasadoManana}}T10:00:00\",\"fin\":\"{{pasadoManana}}T12:00:00\",\"asistentes\":2}" },
-            "url": "{{baseUrl}}/api/reservas"
-          }
-        },
-        {
-          "name": "Asistentes superan capacidad -> RN-04",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-04', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-04'); });"] } }],
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"salaId\":3,\"inicio\":\"{{pasadoManana}}T10:00:00\",\"fin\":\"{{pasadoManana}}T12:00:00\",\"asistentes\":5}" },
-            "url": "{{baseUrl}}/api/reservas"
-          }
-        }
-      ]
-    },
-    {
-      "name": "09 - RN-05 y RN-06 Miembro Suspendido y Tope Activas (422)",
-      "item": [
-        {
-          "name": "Reservar para Lucía (SUSPENDED, id 3) -> RN-05",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-05', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-05'); });"] } }],
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"miembroId\":3,\"salaId\":1,\"inicio\":\"{{pasadoManana}}T10:00:00\",\"fin\":\"{{pasadoManana}}T11:00:00\",\"asistentes\":2}" },
-            "url": "{{baseUrl}}/api/reservas"
-          }
-        }
-      ]
-    },
-    {
-      "name": "10 - RN-07 Costo Excedente con Descuento",
-      "item": [
-        {
-          "name": "Reserva de Carlos (5h usadas, excedente cobrado al 100%)",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{carlosToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"salaId\":1,\"inicio\":\"{{pasadoManana}}T10:00:00\",\"fin\":\"{{pasadoManana}}T12:00:00\",\"asistentes\":2}" },
-            "url": "{{baseUrl}}/api/reservas"
-          }
-        }
-      ]
-    },
-    {
-      "name": "11 - RN-08 Regla de Cancelación",
-      "item": [
-        {
-          "name": "Cancelar reserva con < 2h de anticipación (id 5) -> RN-08",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-08', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-08'); });"] } }],
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }],
-            "url": "{{baseUrl}}/api/reservas/5/cancelar"
-          }
-        },
-        {
-          "name": "Cancelar reserva entre 2h y 24h (id 4) -> cargo 50%",
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Authorization", "value": "Bearer {{carlosToken}}" }],
-            "url": "{{baseUrl}}/api/reservas/4/cancelar"
-          }
-        }
-      ]
-    },
-    {
-      "name": "12 - RN-09 y RN-10 Estados y Servicios",
-      "item": [
-        {
-          "name": "Agregar servicio a reserva PENDING",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"servicioId\":3,\"cantidad\":1}" },
-            "url": "{{baseUrl}}/api/reservas/{{newReservaId}}/servicios"
-          }
-        },
-        {
-          "name": "Confirmar reserva (RECEPTIONIST)",
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }],
-            "url": "{{baseUrl}}/api/reservas/{{newReservaId}}/confirmar"
-          }
-        },
-        {
-          "name": "Intentar agregar servicio tras confirmar -> RN-10",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RN-10', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().codigo).to.eql('RN-10'); });"] } }],
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"servicioId\":2,\"cantidad\":1}" },
-            "url": "{{baseUrl}}/api/reservas/{{newReservaId}}/servicios"
-          }
-        },
-        {
-          "name": "Completar reserva confirmada (RECEPTIONIST)",
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }],
-            "url": "{{baseUrl}}/api/reservas/{{newReservaId}}/completar"
-          }
-        }
-      ]
-    },
-    {
-      "name": "13 - RN-11 y RN-12 Unicidad y Borrado (409)",
-      "item": [
-        {
-          "name": "Crear sede duplicada -> RN-11",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 RN-11', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().codigo).to.eql('RN-11'); });"] } }],
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"nombre\":\"Sede Norte\",\"ciudad\":\"Bogotá\",\"direccion\":\"Otra\",\"horaApertura\":\"08:00\",\"horaCierre\":\"18:00\"}" },
-            "url": "{{baseUrl}}/api/sedes"
-          }
-        },
-        {
-          "name": "Eliminar sede con salas -> RN-12",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 RN-12', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().codigo).to.eql('RN-12'); });"] } }],
+          "name": "Eliminar sala 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Código RN-12', () => pm.expect(pm.response.json().codigo).to.eql('RN-12'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
-            "url": "{{baseUrl}}/api/sedes/1"
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/salas/2"
           }
         }
       ]
     },
     {
-      "name": "14 - RN-13 Seguridad y Propiedad (401 / 403)",
+      "name": "12 - Crear una sede sin nombre (400)",
+      "description": "Escenario 12: se envía una sede sin el campo nombre. Bean Validation responde 400 (VALIDATION).",
       "item": [
         {
-          "name": "Sin token -> 401",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }],
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/sedes" }
-        },
-        {
-          "name": "MEMBER intenta ver consumo de otro miembro -> 403 RN-13",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403 RN-13', () => { pm.response.to.have.status(403); pm.expect(pm.response.json().codigo).to.eql('RN-13'); });"] } }],
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{anaToken}}" }],
-            "url": "{{baseUrl}}/api/miembros/2/consumo"
-          }
-        },
-        {
-          "name": "RECEPTIONIST intenta crear sede -> 403 RN-13",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403 RN-13', () => { pm.response.to.have.status(403); pm.expect(pm.response.json().codigo).to.eql('RN-13'); });"] } }],
+          "name": "Crear sede sin nombre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Código VALIDATION', () => pm.expect(pm.response.json().codigo).to.eql('VALIDATION'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{recepToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"nombre\":\"Sede X\",\"ciudad\":\"Bogotá\",\"direccion\":\"X\",\"horaApertura\":\"08:00\",\"horaCierre\":\"18:00\"}" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"ciudad\":\"Bogotá\",\"direccion\":\"Calle 1\",\"horaApertura\":\"07:00\",\"horaCierre\":\"20:00\"}"
+            },
             "url": "{{baseUrl}}/api/sedes"
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 - Dos solicitudes simultáneas (una 201 y otra 409)",
+      "description": "Escenario 13: el script de pre-solicitud dispara dos POST concurrentes con pm.sendRequest para la misma sala y horario. El bloqueo pesimista permite una sola reserva; la otra responde 409 (RN-01).",
+      "item": [
+        {
+          "name": "Ejecutar dos reservas simultáneas",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.variables.get('baseUrl');",
+                  "const token = pm.variables.get('adminToken');",
+                  "const payload = JSON.stringify({",
+                  "    miembroId: 4,",
+                  "    salaId: 6,",
+                  "    inicio: pm.collectionVariables.get('tomorrow') + 'T16:00:00',",
+                  "    fin: pm.collectionVariables.get('tomorrow') + 'T17:00:00',",
+                  "    asistentes: 2",
+                  "});",
+                  "const results = [];",
+                  "let pending = 2;",
+                  "const complete = () => {",
+                  "    if (--pending > 0) return;",
+                  "    pm.collectionVariables.set('concurrentResults', JSON.stringify(results));",
+                  "    const statuses = results.map(r => r.status).sort();",
+                  "    pm.test('Una solicitud responde 201 Created', () => pm.expect(statuses).to.include(201));",
+                  "    pm.test('La otra solicitud responde 409 Conflict', () => pm.expect(statuses).to.include(409));",
+                  "    pm.test('Solo se creó una reserva', () => pm.expect(statuses.filter(s => s === 201)).to.have.lengthOf(1));",
+                  "    const conflict = results.find(r => r.status === 409);",
+                  "    pm.test('El conflicto es RN-01', () => pm.expect(conflict.codigo).to.eql('RN-01'));",
+                  "};",
+                  "const fire = () => {",
+                  "    pm.sendRequest({",
+                  "        url: baseUrl + '/api/reservas',",
+                  "        method: 'POST',",
+                  "        header: {",
+                  "            'Content-Type': 'application/json',",
+                  "            'Authorization': 'Bearer ' + token",
+                  "        },",
+                  "        body: { mode: 'raw', raw: payload }",
+                  "    }, (err, res) => {",
+                  "        if (err) {",
+                  "            results.push({ status: 0, codigo: 'ERROR', error: String(err) });",
+                  "        } else {",
+                  "            let json = {};",
+                  "            try { json = res.json(); } catch (e) { json = {}; }",
+                  "            results.push({ status: res.code, codigo: json.codigo });",
+                  "        }",
+                  "        complete();",
+                  "    });",
+                  "};",
+                  "fire();",
+                  "fire();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Se ejecutaron las dos solicitudes', () => {",
+                  "    const raw = pm.collectionVariables.get('concurrentResults');",
+                  "    pm.expect(raw).to.be.a('string');",
+                  "    pm.expect(JSON.parse(raw)).to.have.lengthOf(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/salas/6"
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - Listar miembros suspendidos (200, solo SUSPENDED)",
+      "description": "Escenario 14: la recepcionista filtra miembros con ?estado=SUSPENDED. La respuesta incluye únicamente a Lucía Méndez (id 3).",
+      "item": [
+        {
+          "name": "Filtrar miembros suspendidos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('La respuesta es una lista no vacía', () => {",
+                  "    pm.expect(Array.isArray(body)).to.be.true;",
+                  "    pm.expect(body.length).to.be.greaterThan(0);",
+                  "});",
+                  "pm.test('Todos los miembros están SUSPENDED', () => {",
+                  "    body.forEach(miembro => pm.expect(miembro.estado).to.eql('SUSPENDED'));",
+                  "});",
+                  "pm.test('Incluye a Lucía (id 3)', () => {",
+                  "    pm.expect(body.some(miembro => miembro.id === 3)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{recepToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/miembros?estado=SUSPENDED"
           }
         }
       ]
