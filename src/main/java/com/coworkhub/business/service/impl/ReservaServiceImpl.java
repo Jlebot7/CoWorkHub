@@ -24,6 +24,7 @@ import com.coworkhub.persistence.repository.BookingRepository;
 import com.coworkhub.persistence.repository.MemberRepository;
 import com.coworkhub.persistence.repository.RoomRepository;
 import com.coworkhub.security.CurrentUser;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,7 +79,7 @@ public class ReservaServiceImpl implements ReservaService {
         try {
             room = rooms.findByIdForUpdate(request.salaId())
                     .orElseThrow(() -> new NotFoundException("No existe la sala " + request.salaId()));
-        } catch (PessimisticLockException ex) {
+        } catch (PessimisticLockException | PessimisticLockingFailureException ex) {
             throw new BusinessRuleException("RN-01", "La sala ya está reservada en ese horario");
         }
 
