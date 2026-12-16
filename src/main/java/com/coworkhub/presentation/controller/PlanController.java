@@ -68,6 +68,6 @@ public class PlanController {
     @Operation(summary = "Eliminar un plan de membresía")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         planService.eliminar(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok().build();
     }
 }
