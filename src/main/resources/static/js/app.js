@@ -251,7 +251,7 @@ async function loadMiembros() {
             <td>${escapeHtml(m.usuario || "(sin cuenta)")}</td>
             <td><span class="pill pill-${m.estado}">${m.estado}</span></td>
             <td class="row-inline">
-                <button class="btn btn-outline btn-sm" onclick="viewMemberUsage(${m.id}, '${escapeJs(m.nombre)}')">Consumo</button>
+                <button class="btn btn-outline btn-sm" onclick="viewMemberUsage(${m.id})">Consumo</button>
                 <button class="btn btn-outline btn-sm" onclick="editMember(${m.id})">Editar</button>
                 ${m.estado === "ACTIVE"
                     ? `<button class="btn btn-warning btn-sm" onclick="toggleMemberStatus(${m.id}, 'suspender')">Suspender</button>`
@@ -286,8 +286,10 @@ async function loadMyUsage() {
     renderUsageCard($("my-usage-body"), usage, state.user.nombreMiembro || state.user.usuario);
 }
 
-window.viewMemberUsage = async function (id, nombre) {
+window.viewMemberUsage = async function (id) {
     try {
+        const member = state.miembros.find((m) => m.id === id);
+        const nombre = member ? member.nombre : "Miembro";
         const mes = $("staff-usage-month").value;
         const qs = mes ? `?mes=${encodeURIComponent(mes)}` : "";
         const usage = await api(`/api/miembros/${id}/consumo${qs}`);
@@ -615,10 +617,6 @@ window.deletePlan = async function (id) {
 function escapeHtml(str) {
     if (str == null) return "";
     return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
-}
-
-function escapeJs(str) {
-    return String(str || "").replace(/['\\]/g, "\\$&");
 }
 
 // --- Event Listeners ---
