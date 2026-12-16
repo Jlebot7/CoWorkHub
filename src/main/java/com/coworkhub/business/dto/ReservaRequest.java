@@ -13,6 +13,6 @@ public record ReservaRequest(
         @NotNull LocalDateTime inicio,
         @NotNull LocalDateTime fin,
         @NotNull @Min(1) Integer asistentes,
-        @Valid List<ServicioItemRequest> servicios
+        List<@Valid ServicioItemRequest> servicios
 ) {
 }
