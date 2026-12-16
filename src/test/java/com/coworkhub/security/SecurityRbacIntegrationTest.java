@@ -32,6 +32,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -230,25 +231,78 @@ class SecurityRbacIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.codigo").value("RN-13"));
 
-        mockMvc.perform(patch("/api/reservas/" + bookingId + "/cancelar")
+        mockMvc.perform(post("/api/reservas/" + bookingId + "/cancelar")
                         .header("Authorization", "Bearer " + carlosToken))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.codigo").value("RN-13"));
 
+        // Ana cannot list bookings of another member
+        mockMvc.perform(get("/api/reservas")
+                        .header("Authorization", "Bearer " + anaToken)
+                        .param("miembroId", String.valueOf(carlos.getId())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("RN-13"));
+
         // Ana cannot confirm her own booking; Receptionist can
-        mockMvc.perform(patch("/api/reservas/" + bookingId + "/confirmar")
+        mockMvc.perform(post("/api/reservas/" + bookingId + "/confirmar")
                         .header("Authorization", "Bearer " + anaToken))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.codigo").value("RN-13"));
 
-        mockMvc.perform(patch("/api/reservas/" + bookingId + "/confirmar")
+        mockMvc.perform(post("/api/reservas/" + bookingId + "/confirmar")
                         .header("Authorization", "Bearer " + recepToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("CONFIRMED"));
 
-        // Receptionist cannot delete member (ADMIN only)
-        mockMvc.perform(delete("/api/miembros/" + carlos.getId())
+        // RN-12 prevents deleting a member with bookings
+        mockMvc.perform(delete("/api/miembros/" + ana.getId())
                         .header("Authorization", "Bearer " + recepToken))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("RN-12"));
+
+        // Receptionist can delete a member without bookings (200 without body)
+        String newMemberJson = mockMvc.perform(post("/api/miembros")
+                        .header("Authorization", "Bearer " + recepToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documento":"888001",
+                                  "nombre":"Temporal Sin Reservas",
+                                  "email":"temporal@coworkhub.com",
+                                  "planId":%d,
+                                  "usuario":"temporal",
+                                  "contrasena":"temporal123"
+                                }
+                                """.formatted(plan.getId())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Number newMemberId = JsonPath.read(newMemberJson, "$.id");
+
+        mockMvc.perform(delete("/api/miembros/" + newMemberId)
+                        .header("Authorization", "Bearer " + recepToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void alteredTokenAndSuspendedMemberFilter() throws Exception {
+        String recepToken = login("recepcion", "recep123");
+
+        mockMvc.perform(get("/api/reservas")
+                        .header("Authorization", "Bearer " + recepToken + "alterado"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("AUTH"));
+
+        mockMvc.perform(patch("/api/miembros/" + carlos.getId() + "/suspender")
+                        .header("Authorization", "Bearer " + recepToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("SUSPENDED"));
+
+        mockMvc.perform(get("/api/miembros")
+                        .header("Authorization", "Bearer " + recepToken)
+                        .param("estado", "SUSPENDED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(carlos.getId()))
+                .andExpect(jsonPath("$[0].estado").value("SUSPENDED"));
     }
 }
