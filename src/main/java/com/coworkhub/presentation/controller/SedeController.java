@@ -68,6 +68,6 @@ public class SedeController {
     @Operation(summary = "Eliminar una sede")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         sedeService.eliminar(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok().build();
     }
 }
