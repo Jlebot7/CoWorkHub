@@ -1,4 +1,5 @@
--- Datos iniciales de prueba para CoWorkHub (compatible con MySQL 8.x)
+-- Datos de prueba de CoWorkHub para MySQL 8.x (equivalente a import.sql)
+-- Ejecutar despues de que Hibernate cree el esquema o sobre una base vacia.
 INSERT INTO locations (id, name, city, address, opening_time, closing_time) VALUES (1, 'Sede Norte', 'Bogotá', 'Cra 15 # 93-40', '07:00:00', '21:00:00');
 INSERT INTO locations (id, name, city, address, opening_time, closing_time) VALUES (2, 'Sede Centro', 'Bogotá', 'Calle 26 # 13-19', '07:00:00', '20:00:00');
 INSERT INTO equipment (id, name) VALUES (1, 'Proyector 4K');
@@ -11,7 +12,18 @@ INSERT INTO rooms (id, name, type, capacity, hourly_rate, active, location_id) V
 INSERT INTO rooms (id, name, type, capacity, hourly_rate, active, location_id) VALUES (4, 'Sala Mantenimiento', 'MEETING_ROOM', 8, 40.00, false, 1);
 INSERT INTO rooms (id, name, type, capacity, hourly_rate, active, location_id) VALUES (5, 'Sala Junta Central', 'MEETING_ROOM', 12, 60.00, true, 2);
 INSERT INTO rooms (id, name, type, capacity, hourly_rate, active, location_id) VALUES (6, 'Oficina Privada B', 'PRIVATE_OFFICE', 3, 30.00, true, 2);
-INSERT INTO room_equipment (room_id, equipment_id) VALUES (1, 1), (1, 2), (1, 3), (2, 3), (2, 4), (3, 4), (5, 1), (5, 2), (5, 3), (6, 4);
+INSERT INTO room_equipment (room_id, equipment_id) VALUES (1, 1);
+INSERT INTO room_equipment (room_id, equipment_id) VALUES (1, 2);
+INSERT INTO room_equipment (room_id, equipment_id) VALUES (1, 3);
+INSERT INTO room_equipment (room_id, equipment_id) VALUES (2, 3);
+INSERT INTO room_equipment (room_id, equipment_id) VALUES (2, 4);
+INSERT INTO room_equipment (room_id, equipment_id) VALUES (3, 4);
+INSERT INTO room_equipment (room_id, equipment_id) VALUES (4, 1);
+INSERT INTO room_equipment (room_id, equipment_id) VALUES (4, 2);
+INSERT INTO room_equipment (room_id, equipment_id) VALUES (5, 1);
+INSERT INTO room_equipment (room_id, equipment_id) VALUES (5, 2);
+INSERT INTO room_equipment (room_id, equipment_id) VALUES (5, 3);
+INSERT INTO room_equipment (room_id, equipment_id) VALUES (6, 4);
 INSERT INTO additional_services (id, name, unit_price) VALUES (1, 'Café de especialidad', 5.00);
 INSERT INTO additional_services (id, name, unit_price) VALUES (2, 'Catering ejecutivo', 25.00);
 INSERT INTO additional_services (id, name, unit_price) VALUES (3, 'Impresión láser', 8.00);
@@ -23,17 +35,27 @@ INSERT INTO user_accounts (id, username, password, role) VALUES (1, 'admin', '$2
 INSERT INTO user_accounts (id, username, password, role) VALUES (2, 'recepcion', '$2a$10$hpbZQfRiGg/XJd0EZ41fFuaZiG.crRZt5DhBuIyWejKy6iLoCuASq', 'RECEPTIONIST');
 INSERT INTO user_accounts (id, username, password, role) VALUES (3, 'ana', '$2a$10$Fc3ElOc15Slg9lto6OpEfu5guaCs8jIGLel/JoW01f5G9w09qFqlC', 'MEMBER');
 INSERT INTO user_accounts (id, username, password, role) VALUES (4, 'carlos', '$2a$10$ySZGPdpXUighcDYH47g9IezBY3Z6fJAeUb7Z/mBPgT.Bsmlqxu/q2', 'MEMBER');
-INSERT INTO user_accounts (id, username, password, role) VALUES (5, 'lucia', '$2a$10$1qSl4kkdRVYUfE2iDTXXzeocB9rIMqw1poW/I5aailfre5ydH1vA6', 'MEMBER');
 INSERT INTO members (id, document_number, full_name, email, status, plan_id, user_account_id) VALUES (1, '1010202030', 'Ana Gómez', 'ana.gomez@coworkhub.com', 'ACTIVE', 2, 3);
 INSERT INTO members (id, document_number, full_name, email, status, plan_id, user_account_id) VALUES (2, '1020304050', 'Carlos Ruiz', 'carlos.ruiz@coworkhub.com', 'ACTIVE', 1, 4);
-INSERT INTO members (id, document_number, full_name, email, status, plan_id, user_account_id) VALUES (3, '1030405060', 'Lucía Méndez', 'lucia.mendez@coworkhub.com', 'SUSPENDED', 1, 5);
+INSERT INTO members (id, document_number, full_name, email, status, plan_id, user_account_id) VALUES (3, '1030405060', 'Lucía Méndez', 'lucia.mendez@coworkhub.com', 'SUSPENDED', 1, NULL);
 INSERT INTO members (id, document_number, full_name, email, status, plan_id, user_account_id) VALUES (4, '1040506070', 'Mateo Silva', 'mateo.silva@coworkhub.com', 'ACTIVE', 3, NULL);
+INSERT INTO members (id, document_number, full_name, email, status, plan_id, user_account_id) VALUES (5, '1050607080', 'Sofía Vargas', 'sofia.vargas@coworkhub.com', 'ACTIVE', 2, NULL);
 INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (1, 1, 1, TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 1 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '09:00:00'), TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 1 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '11:00:00'), 4, 'COMPLETED', 0.00, 10.00, 10.00, 0.00);
-INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (2, 2, 1, TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '10:00:00'), TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '12:00:00'), 2, 'CONFIRMED', 0.00, 25.00, 25.00, 0.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (2, 2, 1, TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 1 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '14:00:00'), TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 1 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '16:00:00'), 2, 'COMPLETED', 0.00, 0.00, 0.00, 0.00);
 INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (3, 3, 2, TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 1 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '08:00:00'), TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 1 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '13:00:00'), 1, 'COMPLETED', 0.00, 0.00, 0.00, 0.00);
-INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (4, 5, 2, TIMESTAMP(CURDATE(), '14:00:00'), TIMESTAMP(CURDATE(), '16:00:00'), 6, 'PENDING', 120.00, 5.00, 125.00, 0.00);
-INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (5, 6, 4, TIMESTAMP(CURDATE(), '09:00:00'), TIMESTAMP(CURDATE(), '10:00:00'), 2, 'PENDING', 0.00, 0.00, 0.00, 0.00);
-INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (6, 1, 4, TIMESTAMP(CURDATE() + INTERVAL 3 DAY, '15:00:00'), TIMESTAMP(CURDATE() + INTERVAL 3 DAY, '17:00:00'), 5, 'CANCELLED', 0.00, 0.00, 0.00, 0.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (4, 5, 4, TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '10:00:00'), TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '12:00:00'), 6, 'COMPLETED', 0.00, 25.00, 25.00, 0.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (5, 6, 5, TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '15:00:00'), TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '16:00:00'), 2, 'COMPLETED', 0.00, 0.00, 0.00, 0.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (6, 1, 1, TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '15:00:00'), TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '17:00:00'), 3, 'CANCELLED', 0.00, 0.00, 0.00, 0.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (7, 3, 2, TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '15:00:00'), TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '17:00:00'), 1, 'CANCELLED', 30.00, 0.00, 30.00, 15.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (8, 2, 3, TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '09:00:00'), TIMESTAMP(GREATEST(DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE(DATE_FORMAT(CURDATE(), '%Y-%m-01'))), '10:00:00'), 1, 'CANCELLED', 0.00, 0.00, 0.00, 0.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (9, 1, 1, TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '10:00:00'), TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '12:00:00'), 4, 'PENDING', 0.00, 5.00, 5.00, 0.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (10, 5, 1, TIMESTAMP(CURDATE() + INTERVAL 2 DAY, '15:00:00'), TIMESTAMP(CURDATE() + INTERVAL 2 DAY, '17:00:00'), 8, 'CONFIRMED', 0.00, 0.00, 0.00, 0.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (11, 3, 2, TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '14:00:00'), TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '16:00:00'), 1, 'CONFIRMED', 0.00, 0.00, 0.00, 0.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (12, 6, 5, TIMESTAMP(CURDATE() + INTERVAL 3 DAY, '10:00:00'), TIMESTAMP(CURDATE() + INTERVAL 3 DAY, '11:00:00'), 2, 'PENDING', 0.00, 0.00, 0.00, 0.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (13, 5, 4, TIMESTAMP(CURDATE() + INTERVAL 3 DAY, '14:00:00'), TIMESTAMP(CURDATE() + INTERVAL 3 DAY, '17:00:00'), 10, 'PENDING', 0.00, 16.00, 16.00, 0.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (14, 2, 5, TIMESTAMP(CURDATE() + INTERVAL 4 DAY, '09:00:00'), TIMESTAMP(CURDATE() + INTERVAL 4 DAY, '11:00:00'), 3, 'CONFIRMED', 0.00, 0.00, 0.00, 0.00);
+INSERT INTO bookings (id, room_id, member_id, start_time, end_time, attendees, status, room_cost, services_cost, total_cost, cancellation_fee) VALUES (15, 6, 4, TIMESTAMP(CURDATE() + INTERVAL 5 DAY, '15:00:00'), TIMESTAMP(CURDATE() + INTERVAL 5 DAY, '17:00:00'), 2, 'CANCELLED', 0.00, 0.00, 0.00, 0.00);
 INSERT INTO booking_items (id, booking_id, additional_service_id, quantity, applied_unit_price) VALUES (1, 1, 1, 2, 5.00);
-INSERT INTO booking_items (id, booking_id, additional_service_id, quantity, applied_unit_price) VALUES (2, 2, 2, 1, 25.00);
-INSERT INTO booking_items (id, booking_id, additional_service_id, quantity, applied_unit_price) VALUES (3, 4, 1, 1, 5.00);
+INSERT INTO booking_items (id, booking_id, additional_service_id, quantity, applied_unit_price) VALUES (2, 4, 2, 1, 25.00);
+INSERT INTO booking_items (id, booking_id, additional_service_id, quantity, applied_unit_price) VALUES (3, 9, 1, 1, 5.00);
+INSERT INTO booking_items (id, booking_id, additional_service_id, quantity, applied_unit_price) VALUES (4, 13, 3, 2, 8.00);
