@@ -22,21 +22,27 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -304,5 +310,111 @@ class SecurityRbacIntegrationTest {
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].id").value(carlos.getId()))
                 .andExpect(jsonPath("$[0].estado").value("SUSPENDED"));
+    }
+
+    @Test
+    void sqlInjectionPayloadsAreTreatedAsLiteralValues() throws Exception {
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"usuario":"admin' OR '1'='1","contrasena":"' OR '1'='1"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("AUTH"));
+
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"usuario":"admin'--","contrasena":"x"}
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        String adminToken = login("admin", "admin123");
+
+        mockMvc.perform(get("/api/miembros")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("nombre", "' OR '1'='1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        mockMvc.perform(get("/api/miembros")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("nombre", "Ana"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(ana.getId()));
+
+        mockMvc.perform(get("/api/salas")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("sedeId", "1 OR 1=1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Solicitud inválida"));
+
+        mockMvc.perform(get("/api/reservas/{id}", "1 OR 1=1")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Solicitud inválida"));
+    }
+
+    @Test
+    void maliciousMemberNameIsTransportedAsJsonDataWithNosniff() throws Exception {
+        String adminToken = login("admin", "admin123");
+        String payload = "\"><img src=x onerror=alert(1)>";
+        String escaped = payload.replace("\"", "\\\"");
+
+        mockMvc.perform(post("/api/miembros")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documento":"777001",
+                                  "nombre":"%s",
+                                  "email":"xss@coworkhub.com",
+                                  "planId":%d,
+                                  "usuario":"xssuser",
+                                  "contrasena":"secret123"
+                                }
+                                """.formatted(escaped, plan.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(jsonPath("$.nombre").value(payload));
+    }
+
+    @Test
+    void frontendDoesNotInterpolateMemberNamesIntoInlineHandlers() throws Exception {
+        String appJs = new String(new ClassPathResource("static/js/app.js")
+                .getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+        assertThat(appJs).contains("onclick=\"viewMemberUsage(${m.id})\"");
+        assertThat(appJs).doesNotContain("viewMemberUsage(${m.id}, '");
+        assertThat(appJs).doesNotContain("escapeJs(");
+    }
+
+    @Test
+    void errorResponsesDoNotExposeInternalDetails() throws Exception {
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{not-json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Solicitud inválida"));
+
+        String adminToken = login("admin", "admin123");
+        mockMvc.perform(get("/ruta-inexistente")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Recurso no encontrado"));
+    }
+
+    @Test
+    void securityHeadersArePresentOnPublicResponses() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().string("Permissions-Policy", containsString("camera=()")))
+                .andExpect(header().string("Content-Security-Policy", containsString("object-src 'none'")))
+                .andExpect(header().string("Cache-Control", containsString("no-store")));
     }
 }
