@@ -102,7 +102,7 @@ Una vez iniciado:
 | Rol | Permisos principales |
 | --- | --- |
 | `ADMIN` | Acceso completo: CRUD de catálogos (`/api/sedes`, `/api/salas`, `/api/equipamientos`, `/api/servicios-adicionales`, `/api/planes`), gestión y eliminación de miembros, consulta y gestión de todas las reservas. |
-| `RECEPTIONIST` | Lectura de catálogos, registro/edición/suspensión/activación de miembros, creación y gestión de reservas a nombre de cualquier miembro (confirmar, completar, cancelar, modificar servicios). No administra catálogos ni elimina miembros. |
+| `RECEPTIONIST` | Lectura de catálogos, registro/edición/suspensión/activación de miembros, eliminación de miembros sin reservas, creación y gestión de reservas a nombre de cualquier miembro (confirmar, completar, cancelar, modificar servicios). No administra catálogos. |
 | `MEMBER` | Consulta de catálogos y disponibilidad, creación de reservas únicamente a su nombre, consulta y cancelación/edición de servicios únicamente sobre sus propias reservas, consulta de su propio perfil y consumo mensual. |
 
 ### Credenciales precargadas
@@ -111,25 +111,30 @@ Una vez iniciado:
 | --- | --- | --- | --- |
 | `admin` | `admin123` | `ADMIN` | Empleado (sin perfil de miembro) |
 | `recepcion` | `recep123` | `RECEPTIONIST` | Empleado (sin perfil de miembro) |
-| `ana` | `ana123` | `MEMBER` | `ACTIVE` (Plan `Pro`, id `1`) |
-| `carlos` | `carlos123` | `MEMBER` | `ACTIVE` (Plan `Básico`, id `2`, 5h consumidas) |
-| `lucia` | `lucia123` | `MEMBER` | `SUSPENDED` (id `3`) |
-| *(sin cuenta)* | — | — | `Mateo Silva`, `ACTIVE` (Plan `Empresarial`, id `4`) |
+| `ana` | `ana123` | `MEMBER` | `ACTIVE` (Plan `Pro`, id `2`) |
+| `carlos` | `carlos123` | `MEMBER` | `ACTIVE` (Plan `Básico`, id `1`) |
+| *(sin cuenta)* | — | — | `Lucía Méndez`, `SUSPENDED` (Plan `Básico`) |
+| *(sin cuenta)* | — | — | `Mateo Silva`, `ACTIVE` (Plan `Empresarial`) |
+| *(sin cuenta)* | — | — | `Sofía Vargas`, `ACTIVE` (Plan `Pro`) |
+
+La semilla incluye 2 sedes, 6 salas (una inactiva), 4 equipamientos, 4 servicios adicionales, 3 planes, 5 miembros y 15 reservas con ítems de servicios.
 
 ---
 
 ## Reglas de negocio implementadas
 
+Todas las violaciones de reglas de negocio responden `409 Conflict` con el código `RN-xx` (Tabla 11 del enunciado).
+
 - **RN-01 (`409`):** No se permiten reservas solapadas (`PENDING` o `CONFIRMED`) para la misma sala (con bloqueo pesimista).
-- **RN-02 (`422`):** Duración entre 30 minutos y 8 horas, mismo día, en múltiplos de 30 minutos (`:00` o `:30`).
-- **RN-03 (`422`):** Reserva futura con al menos 1 hora de anticipación y dentro del horario de la sede.
-- **RN-04 (`422`):** Sala activa y asistentes `<=` capacidad.
-- **RN-05 (`422`):** Miembros `SUSPENDED` no pueden reservar.
-- **RN-06 (`422`):** Límite de reservas activas futuras según el plan.
+- **RN-02 (`409`):** Duración entre 30 minutos y 8 horas, mismo día, en múltiplos de 30 minutos (`:00` o `:30`).
+- **RN-03 (`409`):** Reserva futura con al menos 1 hora de anticipación y dentro del horario de la sede.
+- **RN-04 (`409`):** Sala activa y asistentes `<=` capacidad.
+- **RN-05 (`409`):** Miembros `SUSPENDED` no pueden reservar.
+- **RN-06 (`409`):** Límite de reservas activas futuras según el plan.
 - **RN-07:** Horas incluidas del plan sin costo de sala; excedente con tarifa por hora y descuento del plan.
-- **RN-08 (`422`):** Cancelación con al menos 2 horas de anticipación (`>= 24h`: cargo `0.00`; entre `2h` y `24h`: `50%` del costo de sala).
-- **RN-09 (`422`):** Transiciones válidas: `PENDING -> CONFIRMED | CANCELLED`, `CONFIRMED -> COMPLETED | CANCELLED`.
-- **RN-10 (`422`):** Los servicios adicionales solo se modifican en estado `PENDING`.
+- **RN-08 (`409`):** Cancelación con al menos 2 horas de anticipación (`>= 24h`: cargo `0.00`; entre `2h` y `24h`: `50%` del costo de sala).
+- **RN-09 (`409`):** Transiciones válidas: `PENDING -> CONFIRMED | CANCELLED`, `CONFIRMED -> COMPLETED | CANCELLED`.
+- **RN-10 (`409`):** Los servicios adicionales solo se modifican en estado `PENDING`.
 - **RN-11 (`409`):** Unicidad de nombres, documento, email y usuario.
 - **RN-12 (`409`):** Restricciones de borrado ante relaciones activas o históricas.
 - **RN-13 (`403`):** Control de acceso por rol y propiedad de datos (`@ownership`).
@@ -140,7 +145,7 @@ Una vez iniciado:
 
 ### Pruebas automatizadas
 
-Ejecutar la suite completa (pruebas unitarias de reglas de negocio, pruebas de integración de API, OpenAPI y seguridad RBAC):
+Ejecutar la suite completa (reglas de negocio, integración de API, concurrencia, OpenAPI y seguridad RBAC):
 
 ```bash
 mvn test
@@ -148,7 +153,14 @@ mvn test
 
 ### Colección Postman
 
-Importar [`postman/CoWorkHub.postman_collection.json`](postman/CoWorkHub.postman_collection.json) para ejecutar los **14 escenarios de aceptación**.
+Importar [`postman/CoWorkHub.postman_collection.json`](postman/CoWorkHub.postman_collection.json) para ejecutar los **14 escenarios de aceptación**. La colección obtiene los tokens y calcula las fechas dinámicamente en la carpeta `00 - Preparación`.
+
+Está pensada para ejecutarse sobre una base recién inicializada (al reiniciar la aplicación, `ddl-auto=create` recrea el esquema y vuelve a cargar la semilla). Con la aplicación en marcha se puede ejecutar también desde la terminal:
+
+```bash
+npx newman run postman/CoWorkHub.postman_collection.json \
+  --env-var baseUrl=http://localhost:8080
+```
 
 ### Ejemplos rápidos con `curl`
 
