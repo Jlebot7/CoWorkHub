@@ -71,6 +71,6 @@ public class ServicioAdicionalController {
     @Operation(summary = "Eliminar un servicio adicional")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         servicioAdicionalService.eliminar(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok().build();
     }
 }
