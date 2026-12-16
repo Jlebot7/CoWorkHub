@@ -69,6 +69,6 @@ public class SalaController {
     @Operation(summary = "Eliminar una sala")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         salaService.eliminar(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok().build();
     }
 }
