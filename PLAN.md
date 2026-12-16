@@ -1,6 +1,6 @@
 # Plan de implementación — CoWorkHub
 
-> Hoja de ruta basada en `TASK.md` para construir y entregar la aplicación de gestión de una red de coworking.
+> Hoja de ruta basada en `TASK.pdf` para construir y entregar la aplicación de gestión de una red de coworking.
 
 ## 1. Objetivo
 
@@ -121,7 +121,7 @@ Cada recurso implementa:
 | `PUT` | `/api/miembros/{id}` | `ADMIN`, `RECEPTIONIST` |
 | `PATCH` | `/api/miembros/{id}/suspender` | `ADMIN`, `RECEPTIONIST` |
 | `PATCH` | `/api/miembros/{id}/activar` | `ADMIN`, `RECEPTIONIST` |
-| `DELETE` | `/api/miembros/{id}` | Solo `ADMIN` |
+| `DELETE` | `/api/miembros/{id}` | `ADMIN`, `RECEPTIONIST`; responde `200` sin cuerpo y aplica RN-12 |
 | `GET` | `/api/miembros/{id}/consumo` | Roles anteriores o el propio `MEMBER` |
 
 ### Disponibilidad
@@ -141,9 +141,9 @@ Devuelve las salas activas libres en el rango solicitado que cumplen capacidad y
 | `GET` | `/api/reservas/{id}` | Propietario o empleados autorizados |
 | `POST` | `/api/reservas/{id}/servicios` | Propietario o empleados autorizados; solo `PENDING` |
 | `DELETE` | `/api/reservas/{id}/servicios/{servicioId}` | Propietario o empleados autorizados; solo `PENDING` |
-| `PATCH` | `/api/reservas/{id}/confirmar` | `ADMIN`, `RECEPTIONIST` |
-| `PATCH` | `/api/reservas/{id}/cancelar` | Propietario o empleados autorizados |
-| `PATCH` | `/api/reservas/{id}/completar` | `ADMIN`, `RECEPTIONIST` |
+| `POST` | `/api/reservas/{id}/confirmar` | `ADMIN`, `RECEPTIONIST` |
+| `POST` | `/api/reservas/{id}/cancelar` | Propietario o empleados autorizados |
+| `POST` | `/api/reservas/{id}/completar` | `ADMIN`, `RECEPTIONIST` |
 
 ### Contrato de error
 
@@ -157,7 +157,7 @@ Todos los errores deben devolver el mismo cuerpo:
 }
 ```
 
-Códigos HTTP previstos: `400` validación, `401` no autenticado, `403` rol/propiedad, `404` no encontrado, `409` conflicto de unicidad o solapamiento, `422` regla de negocio.
+Códigos HTTP previstos: `400` validación, `401` no autenticado, `403` rol/propiedad, `404` no encontrado y `409` para conflictos de unicidad, solapamientos y cualquier violación de regla de negocio (Tabla 11).
 
 ---
 
@@ -166,15 +166,15 @@ Códigos HTTP previstos: `400` validación, `401` no autenticado, `403` rol/prop
 | Regla | Implementación esperada | HTTP |
 | --- | --- | --- |
 | RN-01 | No solapar reservas `PENDING`/`CONFIRMED` de la misma sala; usar bloqueo pesimista y validar dentro de la transacción | `409` |
-| RN-02 | Duración entre 30 min y 8 h, mismo día, inicio/fin en `:00` o `:30` | `422` |
-| RN-03 | Reserva futura con al menos 1 h de anticipación y dentro del horario de la sede; usar `Clock` | `422` |
-| RN-04 | Sala activa y asistentes ≤ capacidad | `422` |
-| RN-05 | Miembro `SUSPENDED` no puede reservar | `422` |
-| RN-06 | No superar el máximo de reservas activas futuras del plan | `422` |
+| RN-02 | Duración entre 30 min y 8 h, mismo día, inicio/fin en `:00` o `:30` | `409` |
+| RN-03 | Reserva futura con al menos 1 h de anticipación y dentro del horario de la sede; usar `Clock` | `409` |
+| RN-04 | Sala activa y asistentes ≤ capacidad | `409` |
+| RN-05 | Miembro `SUSPENDED` no puede reservar | `409` |
+| RN-06 | No superar el máximo de reservas activas futuras del plan | `409` |
 | RN-07 | Las horas incluidas del plan son gratuitas; el excedente se cobra a la tarifa de sala con el descuento del plan | — |
-| RN-08 | Cancelar con al menos 2 h de anticipación: ≥ 24 h sin cargo; entre 2 h y 24 h, 50 % del costo de sala | `422` fuera de plazo |
-| RN-09 | Transiciones válidas: `PENDING -> CONFIRMED/CANCELLED`, `CONFIRMED -> COMPLETED/CANCELLED` | `422` |
-| RN-10 | Servicios adicionales solo modificables en `PENDING` | `422` |
+| RN-08 | Cancelar con al menos 2 h de anticipación: ≥ 24 h sin cargo; entre 2 h y 24 h, 50 % del costo de sala | `409` fuera de plazo |
+| RN-09 | Transiciones válidas: `PENDING -> CONFIRMED/CANCELLED`, `CONFIRMED -> COMPLETED/CANCELLED` | `409` |
+| RN-10 | Servicios adicionales solo modificables en `PENDING` | `409` |
 | RN-11 | Unicidad de nombre, documento, email y usuario | `409` |
 | RN-12 | No borrar recursos con relaciones activas o históricas | `409` |
 | RN-13 | RBAC y ownership: un `MEMBER` solo accede a sus datos | `403` |
@@ -205,9 +205,9 @@ Códigos HTTP previstos: `400` validación, `401` no autenticado, `403` rol/prop
 - 4 equipamientos y sus asociaciones con salas.
 - 4 servicios adicionales.
 - 3 planes con horas incluidas, descuento de excedente y máximo de reservas activas.
-- 5 cuentas: `admin`, `recepcion`, `ana`, `carlos`, `lucia`, con contraseñas BCrypt.
-- 4 miembros: 3 con cuenta y 1 sin cuenta (`Mateo Silva`).
-- Reservas en distintos estados, con ítems de servicios y fechas calculadas con funciones de MySQL (`CURDATE()`, `INTERVAL`) para que sigan siendo válidas con el tiempo.
+- 4 cuentas: `admin`, `recepcion`, `ana`, `carlos`, con contraseñas BCrypt.
+- 5 miembros: 2 con cuenta (`Ana Gómez`, `Carlos Ruiz`), 1 suspendida (`Lucía Méndez`) y 2 sin cuenta (`Mateo Silva`, `Sofía Vargas`).
+- 15 reservas en distintos estados, con ítems de servicios y fechas calculadas con funciones de MySQL (`CURDATE()`, `INTERVAL`) para que sigan siendo válidas con el tiempo.
 
 Orden obligatorio: sedes → equipamientos/salas → relación sala-equipamiento → servicios/planes → cuentas → miembros → reservas → ítems. Cada sentencia en una línea y terminada en `;`.
 
@@ -309,6 +309,7 @@ El menú y las acciones deben ocultarse o bloquearse según el rol; la seguridad
 
 - Pruebas unitarias de reglas, cálculos y reloj.
 - Pruebas de integración de API con H2 en modo MySQL.
+- Pruebas de concurrencia para dos reservas simultáneas sobre la misma sala.
 - Pruebas de seguridad RBAC/ownership.
 - Pruebas de OpenAPI y catálogos.
 - Ejecutar los 14 escenarios de Postman.
@@ -333,9 +334,9 @@ La colección Postman debe cubrir, en este orden:
 4. Disponibilidad por sede, fecha, horario y equipamiento.
 5. Creación de reserva válida.
 6. RN-01: solapamiento → `409`.
-7. RN-02/RN-03: duración u horario inválido → `422`.
-8. RN-04: sala inactiva o capacidad excedida → `422`.
-9. RN-05/RN-06: miembro suspendido o tope de reservas → `422`.
+7. RN-02/RN-03: duración u horario inválido → `409`.
+8. RN-04: sala inactiva o capacidad excedida → `409`.
+9. RN-05/RN-06: miembro suspendido o tope de reservas → `409`.
 10. RN-07: cálculo de excedente con descuento.
 11. RN-08: cancelación fuera de plazo y con cargo del 50 %.
 12. RN-09/RN-10: transiciones y edición de servicios.
