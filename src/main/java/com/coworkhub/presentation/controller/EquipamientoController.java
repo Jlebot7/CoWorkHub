@@ -71,6 +71,6 @@ public class EquipamientoController {
     @Operation(summary = "Eliminar un equipamiento")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         equipamientoService.eliminar(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok().build();
     }
 }
