@@ -38,6 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -130,7 +131,7 @@ class CoWorkHubEndToEndIntegrationTest {
         planBasico.setName("Básico");
         planBasico.setIncludedHoursPerMonth(2);
         planBasico.setOverageDiscount(new BigDecimal("0.20"));
-        planBasico.setMaxActiveBookings(2);
+        planBasico.setMaxActiveBookings(3);
         planBasico = membershipPlanRepository.save(planBasico);
     }
 
@@ -185,29 +186,49 @@ class CoWorkHubEndToEndIntegrationTest {
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].id").value(salaActiva.getId()));
 
-        // 3. RN-04 inactive room and excess attendees -> 422
+        // 3. RN-04 inactive room -> 409
         mockMvc.perform(post("/api/reservas")
                         .header("Authorization", "Bearer " + lauraToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"salaId":%d,"inicio":"%sT10:00:00","fin":"%sT12:00:00","asistentes":2}
                                 """.formatted(salaInactiva.getId(), tomorrow, tomorrow)))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codigo").value("RN-04"));
 
-        // 4. Create booking consuming 2 included hours (0.00 room cost) + 2 cafes (10.00)
+        // 4. RN-02: 45 minutes is not a multiple of 30 -> 409
+        mockMvc.perform(post("/api/reservas")
+                        .header("Authorization", "Bearer " + lauraToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"salaId":%d,"inicio":"%sT10:00:00","fin":"%sT10:45:00","asistentes":2}
+                                """.formatted(salaActiva.getId(), tomorrow, tomorrow)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("RN-02"));
+
+        // 5. RN-03: outside the location opening hours -> 409
+        mockMvc.perform(post("/api/reservas")
+                        .header("Authorization", "Bearer " + lauraToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"salaId":%d,"inicio":"%sT06:00:00","fin":"%sT08:00:00","asistentes":2}
+                                """.formatted(salaActiva.getId(), tomorrow, tomorrow)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("RN-03"));
+
+        // 6. Create booking consuming 2 included hours (0.00 room cost) + 2 cafes (10.00)
         String b1Json = mockMvc.perform(post("/api/reservas")
                         .header("Authorization", "Bearer " + lauraToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "salaId":%d,
-                                  "inicio":"%sT10:00:00",
-                                  "fin":"%sT12:00:00",
+                                  "inicio":"%sT15:00:00",
+                                  "fin":"%sT17:00:00",
                                   "asistentes":4,
                                   "servicios":[{"servicioId":%d,"cantidad":2}]
                                 }
-                                """.formatted(salaActiva.getId(), tomorrow, tomorrow, cafe.getId())))
+                                """.formatted(salaActiva.getId(), demoDate, demoDate, cafe.getId())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.costoSala").value(0.0))
                 .andExpect(jsonPath("$.costoServicios").value(10.0))
@@ -215,48 +236,57 @@ class CoWorkHubEndToEndIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         Number b1Id = JsonPath.read(b1Json, "$.id");
 
-        // 5. RN-01 overlapping booking -> 409 Conflict
+        // 7. A booking may start exactly when another ends (17:00 -> 18:00) -> 201
         mockMvc.perform(post("/api/reservas")
                         .header("Authorization", "Bearer " + lauraToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"salaId":%d,"inicio":"%sT11:00:00","fin":"%sT13:00:00","asistentes":2}
-                                """.formatted(salaActiva.getId(), tomorrow, tomorrow)))
+                                {"salaId":%d,"inicio":"%sT17:00:00","fin":"%sT18:00:00","asistentes":2}
+                                """.formatted(salaActiva.getId(), demoDate, demoDate)))
+                .andExpect(status().isCreated());
+
+        // 8. RN-01 overlapping booking -> 409 Conflict
+        mockMvc.perform(post("/api/reservas")
+                        .header("Authorization", "Bearer " + lauraToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"salaId":%d,"inicio":"%sT16:00:00","fin":"%sT18:00:00","asistentes":2}
+                                """.formatted(salaActiva.getId(), demoDate, demoDate)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codigo").value("RN-01"));
 
-        // 6. RN-07 overage booking today 14:00-16:00 (2h * 50 * 0.80 = 80.00)
+        // 9. RN-07 overage booking today 13:00-15:00 (2h * 50 * 0.80 = 80.00)
         String b2Json = mockMvc.perform(post("/api/reservas")
                         .header("Authorization", "Bearer " + lauraToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"salaId":%d,"inicio":"%sT14:00:00","fin":"%sT16:00:00","asistentes":2}
+                                {"salaId":%d,"inicio":"%sT13:00:00","fin":"%sT15:00:00","asistentes":2}
                                 """.formatted(salaActiva.getId(), demoDate, demoDate)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.costoSala").value(80.0))
                 .andReturn().getResponse().getContentAsString();
         Number b2Id = JsonPath.read(b2Json, "$.id");
 
-        // 7. RN-06 max active bookings reached (2/2) -> 422
+        // 10. RN-06 max active bookings reached (3/3) -> 409
         mockMvc.perform(post("/api/reservas")
                         .header("Authorization", "Bearer " + lauraToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"salaId":%d,"inicio":"%sT15:00:00","fin":"%sT16:00:00","asistentes":2}
+                                {"salaId":%d,"inicio":"%sT10:00:00","fin":"%sT11:00:00","asistentes":2}
                                 """.formatted(salaActiva.getId(), tomorrow, tomorrow)))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codigo").value("RN-06"));
 
-        // 8. Check consumption -> 4h used, 2h remaining=0, 2h overage
+        // 11. Check consumption -> 5h used, 3h overage
         mockMvc.perform(get("/api/miembros/" + memberId + "/consumo")
                         .header("Authorization", "Bearer " + lauraToken)
                         .param("mes", demoDate.toString().substring(0, 7)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.horasUsadas").value(4.0))
-                .andExpect(jsonPath("$.horasExcedentes").value(2.0));
+                .andExpect(jsonPath("$.horasUsadas").value(5.0))
+                .andExpect(jsonPath("$.horasExcedentes").value(3.0));
 
-        // 9. Confirm b1 -> RN-10 forbids service edits on CONFIRMED
-        mockMvc.perform(patch("/api/reservas/" + b1Id + "/confirmar")
+        // 12. Confirm b1 -> RN-10 forbids service edits on CONFIRMED
+        mockMvc.perform(post("/api/reservas/" + b1Id + "/confirmar")
                         .header("Authorization", "Bearer " + recepToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("CONFIRMED"));
@@ -267,23 +297,29 @@ class CoWorkHubEndToEndIntegrationTest {
                         .content("""
                                 {"servicioId":%d,"cantidad":1}
                                 """.formatted(cafe.getId())))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codigo").value("RN-10"));
 
-        // 10. RN-08 cancel b2 (6h before start -> 50% of 80 = 40.00 fee)
-        mockMvc.perform(patch("/api/reservas/" + b2Id + "/cancelar")
+        // 13. RN-08 cancel b2 (5h before start -> 50% of 80 = 40.00 fee)
+        mockMvc.perform(post("/api/reservas/" + b2Id + "/cancelar")
                         .header("Authorization", "Bearer " + lauraToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("CANCELLED"))
                 .andExpect(jsonPath("$.cargoCancelacion").value(40.0));
 
-        // 11. RN-12 cannot delete location with rooms -> 409 Conflict
+        // 14. RN-09 cannot confirm a cancelled booking -> 409
+        mockMvc.perform(post("/api/reservas/" + b2Id + "/confirmar")
+                        .header("Authorization", "Bearer " + recepToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("RN-09"));
+
+        // 15. RN-12 cannot delete location with rooms -> 409 Conflict
         mockMvc.perform(delete("/api/sedes/" + sede.getId())
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codigo").value("RN-12"));
 
-        // 12. RN-05 suspended member cannot book
+        // 16. RN-05 suspended member cannot book
         mockMvc.perform(patch("/api/miembros/" + memberId + "/suspender")
                         .header("Authorization", "Bearer " + recepToken))
                 .andExpect(status().isOk())
@@ -293,9 +329,42 @@ class CoWorkHubEndToEndIntegrationTest {
                         .header("Authorization", "Bearer " + lauraToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"salaId":%d,"inicio":"%sT16:00:00","fin":"%sT17:00:00","asistentes":2}
-                                """.formatted(salaActiva.getId(), tomorrow, tomorrow)))
-                .andExpect(status().isUnprocessableEntity())
+                                {"salaId":%d,"inicio":"%sT18:00:00","fin":"%sT19:00:00","asistentes":2}
+                                """.formatted(salaActiva.getId(), demoDate, demoDate)))
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codigo").value("RN-05"));
+
+        // 17. RN-12 cannot delete a member with bookings -> 409
+        mockMvc.perform(delete("/api/miembros/" + memberId)
+                        .header("Authorization", "Bearer " + recepToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("RN-12"));
+    }
+
+    @Test
+    void deleteMemberWithoutBookingsReturnsOkWithoutBody() throws Exception {
+        String recepToken = login("recepcion", "recep123");
+
+        String memberJson = mockMvc.perform(post("/api/miembros")
+                        .header("Authorization", "Bearer " + recepToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documento":"999002",
+                                  "nombre":"Pedro Sin Reservas",
+                                  "email":"pedro@coworkhub.com",
+                                  "planId":%d,
+                                  "usuario":"pedro",
+                                  "contrasena":"secret123"
+                                }
+                                """.formatted(planBasico.getId())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Number memberId = JsonPath.read(memberJson, "$.id");
+
+        mockMvc.perform(delete("/api/miembros/" + memberId)
+                        .header("Authorization", "Bearer " + recepToken))
+                .andExpect(status().isOk())
+                .andExpect(content().string(""));
     }
 }
