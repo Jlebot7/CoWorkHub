@@ -93,11 +93,11 @@ public class MiembroController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','RECEPTIONIST')")
     @Operation(summary = "Eliminar un miembro sin reservas")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         miembroService.eliminar(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping("/{id}/consumo")
